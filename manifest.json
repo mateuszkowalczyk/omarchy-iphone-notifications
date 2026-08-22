@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "mateuszkowalczyk.iphone-notifications",
+  "name": "iPhone notifications",
+  "version": "0.1.0",
+  "author": "Mateusz Kowalczyk",
+  "description": "Read-only iPhone notification forwarding through ancs-bridge",
+  "license": "MIT",
+  "kinds": [
+    "bar-widget",
+    "panel",
+    "service"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "barWidget": "BarWidget.qml",
+    "panel": "Panel.qml",
+    "service": "Service.qml"
+  },
+  "barWidget": {
+    "displayName": "iPhone notifications",
+    "description": "Show ancs-bridge connection and authorization state",
+    "category": "Network",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

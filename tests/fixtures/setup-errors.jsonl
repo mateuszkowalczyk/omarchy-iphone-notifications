@@ -1,0 +1,3 @@
+{"v":1,"event":"error","code":"environment-unavailable","recoverable":true}
+{"v":1,"event":"error","code":"unsupported-api-version","recoverable":false}
+{"v":1,"event":"error","code":"audio-rule-conflict","recoverable":false}
