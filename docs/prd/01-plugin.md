@@ -4,7 +4,7 @@
 
 Build a source-only, MIT-licensed Omarchy shell plugin that provides the complete guided experience for installing, pairing, observing, recovering, disabling, and removing iPhone notification forwarding.
 
-The plugin owns the product-facing workflow, Omarchy UI, and Bluetooth always-on policy. It does not implement ANCS and bundles no daemon or native executable. It consumes the versioned `ancs-bridge` machine contract defined in [`../ancs-bridge/02-machine-api.md`](../ancs-bridge/02-machine-api.md). After the projects become separate repositories, documentation must link to the tagged daemon contract for the supported API version rather than copying its JSON schemas.
+The plugin owns the product-facing workflow, Omarchy UI, and Bluetooth always-on policy. It does not implement ANCS and bundles no daemon or native executable. It consumes the versioned [`ancs-bridge` machine API v1](https://github.com/mateuszkowalczyk/ancs-bridge/blob/f10b5ea663d12b4ac347d44972b9e671bf002cd7/docs/prd/02-machine-api.md), with the daemon README as the user-facing command reference. The supported daemon revision must be pinned to an exact reviewed commit until a tagged release is adopted; the plugin must not copy the daemon's JSON schemas into this repository.
 
 V1 must provide:
 
@@ -34,7 +34,7 @@ The service must:
 
 - Observe Quickshell Bluetooth adapter/device state.
 - Watch `$XDG_RUNTIME_DIR/ancs-bridge/status.json` and validate `apiVersion` before trusting it.
-- Reconcile approximately every ten seconds using `ancs-bridge status --json` and `systemctl --user is-active ancs-bridge.service` when status is absent or stale.
+- Reconcile approximately every ten seconds using `ancs-bridge status` and `systemctl --user is-active ancs-bridge.service` when status is absent or stale. The daemon's machine commands emit JSON without a format flag.
 - Expose one model for daemon availability/compatibility, adapter state, phone state, setup progress, systemd state, ANCS authorization, subscription readiness, timestamps, and actionable errors.
 - Open setup once when configuration is incomplete. After dismissal, do not repeatedly reopen it in the same shell session; leave the bar widget actionable.
 - Keep Bluetooth on whenever the plugin is enabled. If the adapter is absent or disabled, invoke fixed arguments equivalent to `omarchy bluetooth power on` with debounce and exponential backoff so persistent rfkill is handled at the Omarchy layer.
@@ -62,14 +62,14 @@ Use the active Omarchy theme for icon and color. Tooltip text gives the precise 
 
 Present these ordered steps:
 
-1. Welcome and disclosures: privacy, Bluetooth always-on policy, daemon installation, and optional phone-audio suppression.
+1. Welcome and disclosures: privacy, Bluetooth always-on policy, daemon installation, and the mandatory daemon-owned phone-audio suppression policy.
 2. Detect `ancs-bridge` and validate machine API compatibility.
 3. If missing, open a visible terminal with fixed arguments equivalent to `omarchy launch terminal omarchy pkg aur add ancs-bridge`; poll for binary/version completion without controlling the package-manager session.
-4. Run `ancs-bridge doctor --json` and explain unsupported adapter, BlueZ, advertising, or WirePlumber conditions.
+4. Run `ancs-bridge doctor` and explain unsupported adapter, BlueZ, advertising, or WirePlumber conditions.
 5. Reuse an existing pairing only when diagnostics prove ANCS readiness; otherwise obtain explicit confirmation before forgetting/re-pairing.
-6. Stop the production user service and launch `ancs-bridge setup --jsonl --disable-phone-audio` with stdin enabled.
+6. Stop the production user service and launch `ancs-bridge setup` with stdin enabled. Use `--repair` only for an explicitly confirmed repair of a configured, non-ready bond. Setup JSONL is the default machine output and setup always applies the daemon's exact-device and output-only phone-audio policy.
 7. Show iPhone Settings → Bluetooth instructions, incoming phone identity, and passkey. Send explicit confirm/reject/cancel through Quickshell [`Process.write()`](https://quickshell.org/docs/v0.3.0/types/Quickshell.Io/Process/).
-8. Explain exact-device audio suppression and the WirePlumber restart.
+8. Explain the mandatory exact-device audio suppression, output-only Bluetooth role, and WirePlumber restart.
 9. Enable/start `ancs-bridge.service` under the user default target.
 10. When status is `waiting-for-authorization`, explain the notification-related toggle in the iPhone Bluetooth-device details.
 11. Wait for `ready`; offer a test screen that observes only `lastNotificationAt`, never notification content.

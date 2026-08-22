@@ -15,7 +15,7 @@ The Install action uses fixed arguments equivalent to:
 omarchy launch terminal omarchy pkg aur add ancs-bridge
 ```
 
-The plugin detects completion by checking the binary and `ancs-bridge version --json`; it does not parse or control the terminal's package-manager session.
+The plugin detects completion by checking the binary and `ancs-bridge version`; it does not parse or control the terminal's package-manager session.
 
 ## Marketplace posture
 
@@ -56,4 +56,3 @@ The plugin detects completion by checking the binary and `ancs-bridge version --
 - No command path uses dynamic shell interpolation or privilege escalation.
 - Malformed daemon output cannot trigger state-changing commands.
 - Injected notification content never remains in plugin logs, state, files, or diagnostics.
-

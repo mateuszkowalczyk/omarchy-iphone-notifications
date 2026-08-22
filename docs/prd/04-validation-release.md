@@ -2,7 +2,7 @@
 
 ## Implementation sequence
 
-1. Pin the supported `ancs-bridge` API version and machine-interface fixtures.
+1. Pin the supported `ancs-bridge` API version and machine-interface fixtures. The initial implementation targets API v1 at daemon commit `f10b5ea663d12b4ac347d44972b9e671bf002cd7` (package version `0.1.0`) until a tagged daemon release is selected.
 2. Implement the shared service and status model.
 3. Implement the bar widget and operational dashboard.
 4. Implement the complete setup, recovery, and removal wizard against the daemon JSONL API.
@@ -28,6 +28,17 @@
 - Confirm package-manager and service-management capabilities are documented.
 - Search plugin source, runtime state, rendered diagnostics, and logs for injected canary notification content; none may remain.
 - Verify no action invokes `sudo`, `pkexec`, hidden installer logic, or dynamically constructed shell source.
+
+Before any fresh-setup hardware test, reset the daemon-owned state through its public lifecycle command:
+
+```text
+ancs-bridge teardown --forget-device
+ancs-bridge status
+systemctl --user is-active ancs-bridge.service
+systemctl --user is-enabled ancs-bridge.service
+```
+
+The test harness must verify that status is `unconfigured` and the user service is inactive and disabled before starting setup. The iPhone must also forget the Linux host in Settings → Bluetooth. Do not remove the daemon configuration, bond, or audio rules by directly deleting files; `teardown` owns that cleanup and is retry-safe.
 
 ## End-to-end hardware matrix
 
