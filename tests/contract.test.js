@@ -53,8 +53,19 @@ test("fixed process commands never interpolate daemon output", () => {
   assert.deepEqual(Commands.daemon("setup", { repair: true }), ["ancs-bridge", "setup", "--repair"])
   assert.deepEqual(Commands.daemon("teardown", { forgetDevice: true }), ["ancs-bridge", "teardown", "--forget-device"])
   assert.deepEqual(Commands.systemd("is-active"), ["systemctl", "--user", "is-active", "ancs-bridge.service"])
+  assert.deepEqual(Commands.systemd("start"), ["systemctl", "--user", "start", "ancs-bridge.service"])
+  assert.deepEqual(Commands.systemd("stop"), ["systemctl", "--user", "stop", "ancs-bridge.service"])
   assert.deepEqual(Commands.bluetoothPowerOn(), ["omarchy", "bluetooth", "power", "on"])
   assert.deepEqual([0, 1, 2, 99].map(Commands.backoffDelay), [1000, 2000, 5000, 30000])
+})
+
+test("queues refresh requests that arrive during an active refresh", () => {
+  const serviceSource = fs.readFileSync(path.join(__dirname, "..", "Service.qml"), "utf8")
+
+  assert.match(serviceSource, /property bool refreshPending: false/)
+  assert.match(serviceSource, /root\.refreshPending = true/)
+  assert.match(serviceSource, /root\.startPendingRefresh\(\)/)
+  assert.match(serviceSource, /Qt\.callLater\(root\.refresh\)/)
 })
 
 test("manifest declares all entry points and source-only kinds", () => {

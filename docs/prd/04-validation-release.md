@@ -19,7 +19,7 @@
 - Exact fixed argv for AUR installation, Bluetooth power, systemd operations, daemon setup/status/teardown, and package removal.
 - No repeated panel auto-open, package/status polling storm, Bluetooth-power loop, or connection-recovery loop.
 - Removal with keep-pairing/default and forget-pairing options.
-- Visual QA of welcome, dependency, doctor, pairing, authorization, success, waiting, error, dashboard, and removal states.
+- Visual QA of welcome, dependency, doctor, pairing, success, waiting, error, dashboard, and removal states.
 - Keyboard navigation, focus restoration, and Omarchy theme integration.
 
 ## Marketplace and privacy validation
@@ -58,7 +58,7 @@ Run on Omarchy 4, Quickshell 0.3, BlueZ 5.87, the detected Intel controller, a r
 - Complete removal retaining pairing and complete removal forgetting pairing.
 - Service stopped/disabled, audio rule removed, and WirePlumber healthy after cleanup.
 
-Routine reconnect passes when the next notification is forwarded after returning to `ready`, without desktop intervention or repeated iPhone Settings interaction. A one-time iPhone action remains acceptable for explicit iOS authorization or pairing.
+Routine reconnect passes when the next notification is forwarded after returning to `ready`, without desktop intervention or repeated iPhone Settings interaction.
 
 ## Release blockers
 

@@ -11,8 +11,8 @@ V1 must provide:
 - One configured iPhone with read-only notification forwarding.
 - A bar status widget, panel, shared service, and complete setup wizard.
 - Visible-terminal installation of the source-built `ancs-bridge` AUR package.
-- Guided pairing, notification authorization, reconnection guidance, phone-audio suppression disclosure, and cleanup.
-- Automatic frontend recovery after Omarchy shell restart and clear visibility into daemon, adapter, phone, authorization, and subscription state.
+- Guided pairing, reconnection guidance, phone-audio suppression disclosure, and cleanup.
+- Automatic frontend recovery after Omarchy shell restart and clear visibility into daemon, adapter, phone, and subscription state.
 
 V1 explicitly excludes notification actions, replies, history, filters, multiple phones, media control, Apple Media Service, MAP/SMS, and support for non-Omarchy frontends.
 
@@ -35,7 +35,7 @@ The service must:
 - Observe Quickshell Bluetooth adapter/device state.
 - Watch `$XDG_RUNTIME_DIR/ancs-bridge/status.json` and validate `apiVersion` before trusting it.
 - Reconcile approximately every ten seconds using `ancs-bridge status` and `systemctl --user is-active ancs-bridge.service` when status is absent or stale. The daemon's machine commands emit JSON without a format flag.
-- Expose one model for daemon availability/compatibility, adapter state, phone state, setup progress, systemd state, ANCS authorization, subscription readiness, timestamps, and actionable errors.
+- Expose one model for daemon availability/compatibility, adapter state, phone state, setup progress, systemd state, subscription readiness, timestamps, and actionable errors.
 - Open setup once when configuration is incomplete. After dismissal, do not repeatedly reopen it in the same shell session; leave the bar widget actionable.
 - Keep Bluetooth on whenever the plugin is enabled. If the adapter is absent or disabled, invoke fixed arguments equivalent to `omarchy bluetooth power on` with debounce and exponential backoff so persistent rfkill is handled at the Omarchy layer.
 - Use [`Quickshell.Bluetooth`](https://quickshell.org/docs/v0.3.0/types/Quickshell.Bluetooth/) only for adapter/device observation and management; never implement GATT/ANCS or auto-call generic BlueZ `Connect()`.
@@ -49,14 +49,16 @@ Expose four top-level states:
 - `ready`
 - `attention`
 
-Use the active Omarchy theme for icon and color. Tooltip text gives the precise state or required action. Clicking calls the shell toggle/summon path for the plugin panel.
+Use the active Omarchy theme for icon and color. The panel’s status tooltip
+gives the precise state or required action; the bar icon itself has no tooltip.
+Clicking calls the shell toggle/summon path for the plugin panel.
 
 ## Panel contract
 
 - Implement `open(payloadJson)` and `close()`.
 - Use theme-provided styling.
 - Manage focus correctly and support complete keyboard navigation.
-- Render setup, waiting, authorization, ready, recoverable error, incompatible daemon, and removal states.
+- Render setup, waiting, ready, recoverable error, incompatible daemon, and removal states.
 
 ## First-run wizard
 
@@ -71,8 +73,7 @@ Present these ordered steps:
 7. Show iPhone Settings → Bluetooth instructions, incoming phone identity, and passkey. Send explicit confirm/reject/cancel through Quickshell [`Process.write()`](https://quickshell.org/docs/v0.3.0/types/Quickshell.Io/Process/).
 8. Explain the mandatory exact-device audio suppression, output-only Bluetooth role, and WirePlumber restart.
 9. Enable/start `ancs-bridge.service` under the user default target.
-10. When status is `waiting-for-authorization`, explain the notification-related toggle in the iPhone Bluetooth-device details.
-11. Wait for `ready`; offer a test screen that observes only `lastNotificationAt`, never notification content.
+10. Wait for `ready`; offer a test screen that observes only `lastNotificationAt`, never notification content.
 
 The wizard permits cancellation and retry. It must not leave setup and production daemon competing for GATT registration.
 
@@ -83,7 +84,7 @@ Display:
 - Adapter and Bluetooth-power status.
 - Configured phone name/address and connection state.
 - systemd service state.
-- `ServicesResolved`, ANCS availability/authorization, and subscription readiness.
+- `ServicesResolved`, ANCS availability, and subscription readiness.
 - Last state transition and last-notification timestamps.
 - Stable daemon reason/error codes translated into user-oriented guidance.
 
@@ -101,7 +102,7 @@ Remove integration requires confirmation, stops/disables the service, runs daemo
 
 ## Acceptance criteria
 
-- A new user can install the daemon, pair, authorize notifications, and reach `ready` through the panel plus visible package-build terminal.
+- A new user can install the daemon, pair, and reach `ready` through the panel plus visible package-build terminal.
 - The widget always shows meaningful state and opens the correct panel.
 - Setup dismissal does not produce an auto-open loop.
 - Adapter recovery does not produce a Bluetooth-power command storm.

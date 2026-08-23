@@ -14,19 +14,30 @@ Item {
   readonly property var adapter: Bluetooth.defaultAdapter
   readonly property bool adapterAvailable: !!root.adapter
   readonly property bool bluetoothEnabled: !!(root.adapter && root.adapter.enabled)
+  readonly property string adapterName: status && status.adapter ? status.adapter : (root.adapter && root.adapter.name ? String(root.adapter.name) : "")
+  readonly property string adapterAddress: status && status.adapterAddress ? status.adapterAddress : ""
 
   property bool daemonAvailable: false
   property bool apiCompatible: false
   property string daemonVersion: ""
   property bool serviceActive: false
   property string serviceState: "unknown"
+  property bool serviceDisabled: false
+  property bool serviceStarting: false
+  property bool serviceChanging: false
+  property bool serviceDesiredActive: false
+  property string serviceControlAction: ""
+  property string serviceControlError: ""
   property var status: null
   property string commandError: ""
   property string diagnosticCode: ""
   property bool refreshing: false
+  property bool refreshPending: false
   property int powerAttempt: 0
   property double lastPowerCommandMs: 0
   readonly property int nextPowerRetryMs: Commands.backoffDelay(root.powerAttempt)
+  readonly property bool serviceToggleAvailable: root.daemonAvailable && root.apiCompatible
+  readonly property bool serviceToggleChecked: root.serviceChanging ? root.serviceDesiredActive : root.serviceActive
 
   readonly property string uiState: Contract.uiStateFor(status, daemonAvailable, apiCompatible, serviceActive, commandError)
   readonly property string stateLabel: Contract.uiLabel(uiState, status, daemonAvailable, apiCompatible)
@@ -55,14 +66,46 @@ Item {
     else root.powerAttempt = Math.min(root.powerAttempt + 1, 4)
   }
 
+  function toggleService() {
+    if (!root.serviceToggleAvailable || root.serviceChanging) return false
+    root.serviceDesiredActive = !root.serviceActive
+    root.serviceControlAction = root.serviceDesiredActive ? "start" : "stop"
+    root.serviceStarting = root.serviceDesiredActive
+    root.serviceControlError = ""
+    root.serviceChanging = true
+    serviceControlProcess.running = true
+    return true
+  }
+
+  function handleServiceControlExit(exitCode) {
+    var action = root.serviceControlAction
+    root.serviceControlAction = ""
+    if (exitCode !== 0) {
+      root.serviceChanging = false
+      root.serviceStarting = false
+      root.serviceDesiredActive = root.serviceActive
+      root.serviceControlError = action === "start" ? "service-start-failed" : "service-stop-failed"
+      return
+    }
+    root.serviceControlError = ""
+    root.serviceDisabled = action === "stop"
+    root.serviceStarting = action === "start"
+    root.serviceChanging = true
+    root.refresh()
+  }
+
   property string _versionOutput: ""
   property string _statusOutput: ""
   property bool _statusDone: false
   property bool _serviceDone: false
 
   function refresh() {
-    if (root.refreshing) return
+    if (root.refreshing) {
+      root.refreshPending = true
+      return
+    }
     root.refreshing = true
+    root.refreshPending = false
     root.commandError = ""
     root.diagnosticCode = ""
     root._versionOutput = ""
@@ -80,6 +123,21 @@ Item {
   function finishDataRefresh() {
     if (!root._statusDone || !root._serviceDone) return
     root.refreshing = false
+    if (root.serviceChanging && root.serviceControlAction === "") {
+      var startedFresh = root.serviceDesiredActive && root.serviceActive && root.status && !root.status.stale
+      var stopped = !root.serviceDesiredActive && !root.serviceActive
+      if (startedFresh || stopped) {
+        root.serviceChanging = false
+        root.serviceStarting = false
+      }
+    }
+    root.startPendingRefresh()
+  }
+
+  function startPendingRefresh() {
+    if (!root.refreshPending) return
+    root.refreshPending = false
+    Qt.callLater(root.refresh)
   }
 
   function parseVersionResult(exitCode) {
@@ -135,7 +193,10 @@ Item {
     onExited: function(exitCode) {
       root._versionOutput = String(versionStdout.text || root._versionOutput || "")
       if (root.parseVersionResult(exitCode)) root.beginDataRefresh()
-      else root.refreshing = false
+      else {
+        root.refreshing = false
+        root.startPendingRefresh()
+      }
     }
   }
 
@@ -165,6 +226,12 @@ Item {
   }
 
   Process {
+    id: serviceControlProcess
+    command: root.serviceControlAction !== "" ? Commands.systemd(root.serviceControlAction) : []
+    onExited: function(exitCode) { root.handleServiceControlExit(exitCode) }
+  }
+
+  Process {
     id: powerProcess
     command: Commands.bluetoothPowerOn()
     onExited: function(exitCode) { root.handlePowerExit(exitCode) }
@@ -178,4 +245,11 @@ Item {
   }
 
   Component.onCompleted: root.refresh()
+
+  onServiceActiveChanged: {
+    if (!root.serviceChanging) {
+      root.serviceDesiredActive = root.serviceActive
+      if (root.serviceActive) root.serviceDisabled = false
+    }
+  }
 }

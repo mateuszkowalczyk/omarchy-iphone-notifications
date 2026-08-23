@@ -19,8 +19,7 @@ Machine-readable stdout is JSON/JSONL; stderr is diagnostic text. Never interpol
 9. Daemon accepts/trusts only that phone, writes configuration, applies its exact-device and output-only audio policy, restores adapter state, and exits.
 10. Enable/start the user service.
 11. Production daemon registers runtime GATT/advertisement and waits for the iPhone connection.
-12. If ANCS is unauthorized, show the iPhone Bluetooth-device notification-toggle instructions while monitoring status.
-13. Declare setup successful only when runtime status reaches `ready`.
+12. Declare setup successful only when runtime status reaches `ready`.
 
 Malformed JSONL or unexpected setup exit is a recoverable UI failure. Show safe diagnostics and allow retry. Cancellation must terminate setup and wait for daemon cleanup before allowing another setup or starting the production service.
 
@@ -33,7 +32,7 @@ Map daemon states:
 - `unconfigured` → `setup-required`
 - `waiting-for-bluez`, `waiting-for-adapter`, `advertising`, `waiting-for-phone`, `waiting-for-services`, `subscribing`, `backoff` → `waiting`, unless timeout/error context elevates them
 - `ready` → `ready`
-- `waiting-for-authorization`, incompatible API, stale/dead service, or `error` → `attention`
+- Incompatible API, stale/dead service, or `error` → `attention`
 
 Detailed state and reason/error codes remain visible in the panel and tooltip.
 
@@ -44,7 +43,7 @@ Normal reconnect is incoming from the iPhone:
 1. Plugin keeps the local adapter powered.
 2. Daemon keeps/recreates its HID and ANCS-soliciting advertisement.
 3. iPhone reconnects to the bonded accessory.
-4. Daemon observes `ServicesResolved` and ANCS availability/authorization.
+4. Daemon observes `ServicesResolved` and ANCS availability.
 5. Daemon subscribes Data Source, then Notification Source.
 6. Status becomes `ready` and forwarding resumes.
 
@@ -52,7 +51,7 @@ On disconnect the daemon clears only session state and resumes advertising/waiti
 
 Neither component routinely calls generic `Device1.Connect()`. Recover connection restarts/re-registers the daemon and provides precise iPhone guidance rather than looping attempts.
 
-Routine reconnect should need no desktop action and no repeated iPhone Settings visit. A one-time iPhone action is acceptable when iOS explicitly requires authorization or pairing.
+Routine reconnect should need no desktop action and no repeated iPhone Settings visit.
 
 ## Audio-suppression user experience
 
@@ -74,5 +73,5 @@ The plugin does not generate the rule itself. It asks the daemon to apply/remove
 - Every setup exit path restores temporary adapter state through the daemon before the UI continues.
 - Version incompatibility fails safely before pairing/service/configuration mutation.
 - Suspend, range loss, iPhone Bluetooth off/on, and component restarts return to `ready` without connection spam.
-- Authorization and iPhone-initiated connection guidance is explicit when needed.
+- iPhone-initiated connection guidance is explicit when needed.
 - Audio suppression affects only the configured iPhone and is fully reversible.
