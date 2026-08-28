@@ -4,6 +4,7 @@ const path = require("node:path")
 const test = require("node:test")
 const Contract = require("../lib/Contract.js")
 const Commands = require("../lib/Commands.js")
+const Setup = require("../lib/Setup.js")
 
 const fixture = (name) => fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8")
 
@@ -55,8 +56,43 @@ test("fixed process commands never interpolate daemon output", () => {
   assert.deepEqual(Commands.systemd("is-active"), ["systemctl", "--user", "is-active", "ancs-bridge.service"])
   assert.deepEqual(Commands.systemd("start"), ["systemctl", "--user", "start", "ancs-bridge.service"])
   assert.deepEqual(Commands.systemd("stop"), ["systemctl", "--user", "stop", "ancs-bridge.service"])
+  assert.deepEqual(Commands.systemdEnableNow(), ["systemctl", "--user", "enable", "--now", "ancs-bridge.service"])
+  assert.equal(Commands.setupResponse("cancel"), '{"v":1,"command":"cancel"}\n')
+  assert.equal(Commands.setupResponse("confirm"), '{"v":1,"command":"confirm"}\n')
+  assert.equal(Commands.setupResponse("reject"), '{"v":1,"command":"reject"}\n')
+  assert.equal(Commands.setupResponse("confirm", "opaque-id", true), '{"v":1,"command":"confirm","requestId":"opaque-id","accept":true}\n')
   assert.deepEqual(Commands.bluetoothPowerOn(), ["omarchy", "bluetooth", "power", "on"])
+  assert.equal(Commands.INSTALL_TERMINAL_COMMAND, "omarchy launch terminal omarchy pkg aur add ancs-bridge")
   assert.deepEqual([0, 1, 2, 99].map(Commands.backoffDelay), [1000, 2000, 5000, 30000])
+})
+
+test("keeps setup copy plain-language and free of daemon diagnostics", () => {
+  assert.equal(Setup.stepTitle("pairingReset"), "Prepare for pairing")
+  assert.match(Setup.stepMessage("pairingReset"), /remove the old Bluetooth pairing on Omarchy and your iPhone/i)
+  assert.equal(Setup.stepTitle("pairing"), "Waiting for your iPhone...")
+  assert.equal(Setup.stepMessage("pairing"), "On your iPhone, open Settings → Bluetooth and choose \"omarchy\".")
+  assert.match(Setup.stepMessage("confirmation"), /First tap Pair on your iPhone, after that confirm here/)
+  assert.equal(Setup.stepTitle("allowNotifications"), "Allow notifications")
+  assert.match(Setup.stepMessage("allowNotifications"), /tap Allow.*continue here/)
+  assert.equal(Setup.stepTitle("complete"), "All set!")
+  assert.equal(Setup.stepMessage("complete"), "Your iPhone will connect shortly.")
+  assert.equal(Setup.stateLabel("waiting-for-iphone"), "Waiting for your iPhone...")
+  assert.equal(Setup.errorMessage("unsupported-api-version"), "This version of ancs-bridge needs an update.")
+  assert.doesNotMatch(Setup.stepMessage("error"), /JSON|stderr|BlueZ|daemon|reasonCode|error code/i)
+})
+
+test("accepts current confirmation events without a request ID", () => {
+  const event = Contract.parseSetupEvent(JSON.stringify({
+    v: 1,
+    event: "confirmation-request",
+    kind: "pairing",
+    deviceName: "iPhone",
+    address: "AA:BB:CC:DD:EE:FF",
+    passkey: "123456"
+  }))
+
+  assert.equal(event.requestId, null)
+  assert.equal(event.passkey, "123456")
 })
 
 test("queues refresh requests that arrive during an active refresh", () => {
@@ -66,6 +102,37 @@ test("queues refresh requests that arrive during an active refresh", () => {
   assert.match(serviceSource, /root\.refreshPending = true/)
   assert.match(serviceSource, /root\.startPendingRefresh\(\)/)
   assert.match(serviceSource, /Qt\.callLater\(root\.refresh\)/)
+})
+
+test("keeps setup and production service control mutually exclusive", () => {
+  const serviceSource = fs.readFileSync(path.join(__dirname, "..", "Service.qml"), "utf8")
+
+  assert.match(serviceSource, /serviceToggleAvailable: root\.daemonAvailable && root\.apiCompatible && !root\.setupActive/)
+  assert.match(serviceSource, /function beginSetup\(\) \{\n    if \(root\.setupActive \|\| root\.serviceChanging\) return false/)
+  assert.match(serviceSource, /command: Commands\.daemon\("setup"\)/)
+  assert.match(serviceSource, /stdinEnabled: true/)
+  assert.match(serviceSource, /Commands\.setupResponse\("cancel"\)/)
+  assert.match(serviceSource, /Commands\.systemdEnableNow\(\)/)
+  assert.match(serviceSource, /!root\.status\.stale/)
+  assert.match(serviceSource, /function beginSetupProcess\(\) \{\n    root\.setupStep = "pairing"[\s\S]+setupStopProcess\.running = true/)
+  assert.doesNotMatch(serviceSource, /if \(root\.serviceActive\) \{\n      setupStopProcess\.running = true/)
+  assert.match(serviceSource, /root\.setupStep = "pairingReset"/)
+  assert.match(serviceSource, /root\.setupStep = "allowNotifications"/)
+  assert.match(serviceSource, /root\.setupStep = accept \? "allowNotifications" : "error"/)
+  assert.match(serviceSource, /event\.state === "verifying-ancs" && root\.setupStep !== "allowNotifications" && root\.setupStep !== "complete"/)
+  assert.match(serviceSource, /root\.setupStep = "pairingReset"/)
+  assert.match(serviceSource, /property bool setupAllowConfirmed: false/)
+  assert.match(serviceSource, /root\.setupAllowConfirmed = true/)
+  assert.match(serviceSource, /root\.setupStep = "complete"/)
+  assert.match(serviceSource, /setupEnableProcess\.running = true/)
+  assert.doesNotMatch(serviceSource, /setupReadyTimer\.restart\(\)/)
+  assert.match(serviceSource, /Contract\.parseVersion\(output\)[\s\S]+setupDoctorProcess\.running = true/)
+  assert.doesNotMatch(serviceSource, /root\.setupStep = "welcome"/)
+  assert.doesNotMatch(serviceSource, /root\.setupStep = "dependencyReady"/)
+  assert.doesNotMatch(serviceSource, /root\.setupStep = "systemReady"/)
+  assert.doesNotMatch(serviceSource, /root\.setupStep = "checksReady"/)
+  assert.match(serviceSource, /function continueSetup\(\)/)
+  assert.doesNotMatch(serviceSource, /event\.state === "checking-environment"\) root\.setupStep = "doctor"/)
 })
 
 test("manifest declares all entry points and source-only kinds", () => {

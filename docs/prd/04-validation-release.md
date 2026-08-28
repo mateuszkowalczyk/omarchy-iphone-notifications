@@ -2,7 +2,7 @@
 
 ## Implementation sequence
 
-1. Pin the supported `ancs-bridge` API version and machine-interface fixtures. The initial implementation targets API v1 at daemon commit `f10b5ea663d12b4ac347d44972b9e671bf002cd7` (package version `0.1.0`) until a tagged daemon release is selected.
+1. Pin the supported `ancs-bridge` API version and machine-interface fixtures. The initial implementation targets API v1 at daemon commit `c4544e0` (package version `0.1.0`) until a tagged daemon release is selected.
 2. Implement the shared service and status model.
 3. Implement the bar widget and operational dashboard.
 4. Implement the complete setup, recovery, and removal wizard against the daemon JSONL API.

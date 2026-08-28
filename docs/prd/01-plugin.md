@@ -4,7 +4,7 @@
 
 Build a source-only, MIT-licensed Omarchy shell plugin that provides the complete guided experience for installing, pairing, observing, recovering, disabling, and removing iPhone notification forwarding.
 
-The plugin owns the product-facing workflow, Omarchy UI, and Bluetooth always-on policy. It does not implement ANCS and bundles no daemon or native executable. It consumes the versioned [`ancs-bridge` machine API v1](https://github.com/mateuszkowalczyk/ancs-bridge/blob/f10b5ea663d12b4ac347d44972b9e671bf002cd7/docs/prd/02-machine-api.md), with the daemon README as the user-facing command reference. The supported daemon revision must be pinned to an exact reviewed commit until a tagged release is adopted; the plugin must not copy the daemon's JSON schemas into this repository.
+The plugin owns the product-facing workflow, Omarchy UI, and Bluetooth always-on policy. It does not implement ANCS and bundles no daemon or native executable. It consumes the versioned [`ancs-bridge` machine API v1](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/docs/prd/02-machine-api.md), with the daemon README as the user-facing command reference. The supported daemon revision must be pinned to an exact reviewed commit until a tagged release is adopted; the plugin must not copy the daemon's JSON schemas into this repository.
 
 V1 must provide:
 
@@ -64,16 +64,14 @@ Clicking calls the shell toggle/summon path for the plugin panel.
 
 Present these ordered steps:
 
-1. Welcome and disclosures: privacy, Bluetooth always-on policy, daemon installation, and the mandatory daemon-owned phone-audio suppression policy.
-2. Detect `ancs-bridge` and validate machine API compatibility.
-3. If missing, open a visible terminal with fixed arguments equivalent to `omarchy launch terminal omarchy pkg aur add ancs-bridge`; poll for binary/version completion without controlling the package-manager session.
-4. Run `ancs-bridge doctor` and explain unsupported adapter, BlueZ, advertising, or WirePlumber conditions.
-5. Reuse an existing pairing only when diagnostics prove ANCS readiness; otherwise obtain explicit confirmation before forgetting/re-pairing.
-6. Stop the production user service and launch `ancs-bridge setup` with stdin enabled. Use `--repair` only for an explicitly confirmed repair of a configured, non-ready bond. Setup JSONL is the default machine output and setup always applies the daemon's exact-device and output-only phone-audio policy.
-7. Show iPhone Settings → Bluetooth instructions, incoming phone identity, and passkey. Send explicit confirm/reject/cancel through Quickshell [`Process.write()`](https://quickshell.org/docs/v0.3.0/types/Quickshell.Io/Process/).
-8. Explain the mandatory exact-device audio suppression, output-only Bluetooth role, and WirePlumber restart.
-9. Enable/start `ancs-bridge.service` under the user default target.
-10. Wait for `ready`; offer a test screen that observes only `lastNotificationAt`, never notification content.
+1. Begin with one combined readiness check covering `ancs-bridge`, machine API compatibility, Bluetooth, and system readiness. If missing, open a visible terminal with fixed arguments equivalent to `omarchy launch terminal omarchy pkg aur add ancs-bridge`; poll for binary/version completion without controlling the package-manager session. When the checks succeed, proceed directly to pairing preparation.
+2. If the iPhone was paired before, instruct the user to remove the old Bluetooth pairing on Omarchy and the iPhone, then wait for confirmation before continuing.
+3. Reuse an existing pairing only when diagnostics prove ANCS readiness; otherwise obtain explicit confirmation before forgetting/re-pairing.
+4. Stop the production user service and launch `ancs-bridge setup` with stdin enabled. Use `--repair` only for an explicitly confirmed repair of a configured, non-ready bond. Setup JSONL is the default machine output and setup always applies the daemon's exact-device and output-only phone-audio policy.
+5. Show concise iPhone `Settings → Bluetooth` instructions and the pairing code. Ask the user to tap `Pair` on the iPhone first, then confirm in the panel. Send explicit `confirm`, `reject`, or `cancel` commands for the active confirmation through Quickshell [`Process.write()`](https://quickshell.org/docs/v0.3.0/types/Quickshell.Io/Process/).
+6. Explain the mandatory exact-device audio suppression, output-only Bluetooth role, and WirePlumber restart.
+7. Tell the user to tap `Allow` on the iPhone to allow notification forwarding, wait for the user's confirmation in the panel, then enable/start `ancs-bridge.service` under the user default target.
+8. Show the final confirmation immediately after the user confirms the Allow action; start the user service in the background and let the iPhone connect shortly afterward. The dashboard observes only `lastNotificationAt`, never notification content.
 
 The wizard permits cancellation and retry. It must not leave setup and production daemon competing for GATT registration.
 

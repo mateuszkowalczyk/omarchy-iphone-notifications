@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Bluetooth
 import "lib/Contract.js" as Contract
 import "lib/Commands.js" as Commands
+import "lib/Setup.js" as Setup
 
 Item {
   id: root
@@ -33,10 +34,24 @@ Item {
   property string diagnosticCode: ""
   property bool refreshing: false
   property bool refreshPending: false
+  property bool setupActive: false
+  property string setupStep: "idle"
+  property string setupErrorCode: ""
+  property string setupDeviceName: ""
+  property string setupPasskey: ""
+  property string setupRequestId: ""
+  property bool setupCompleteReceived: false
+  property bool setupAllowConfirmed: false
+  property bool setupCancelRequested: false
+  property bool setupCleanupPending: false
+  readonly property bool setupBusy: root.setupActive && ["pairingReset", "install", "allowNotifications", "error", "complete"].indexOf(root.setupStep) === -1
+  readonly property string setupTitle: Setup.stepTitle(root.setupStep)
+  readonly property string setupMessage: root.setupStep === "error"
+    ? Setup.errorMessage(root.setupErrorCode) : Setup.stepMessage(root.setupStep)
   property int powerAttempt: 0
   property double lastPowerCommandMs: 0
   readonly property int nextPowerRetryMs: Commands.backoffDelay(root.powerAttempt)
-  readonly property bool serviceToggleAvailable: root.daemonAvailable && root.apiCompatible
+  readonly property bool serviceToggleAvailable: root.daemonAvailable && root.apiCompatible && !root.setupActive
   readonly property bool serviceToggleChecked: root.serviceChanging ? root.serviceDesiredActive : root.serviceActive
 
   readonly property string uiState: Contract.uiStateFor(status, daemonAvailable, apiCompatible, serviceActive, commandError)
@@ -75,6 +90,203 @@ Item {
     root.serviceChanging = true
     serviceControlProcess.running = true
     return true
+  }
+
+  function beginSetup() {
+    if (root.setupActive || root.serviceChanging) return false
+    root.setupActive = true
+    root.setupStep = "checking"
+    root.setupErrorCode = ""
+    root.setupDeviceName = ""
+    root.setupPasskey = ""
+    root.setupRequestId = ""
+    root.setupCompleteReceived = false
+    root.setupAllowConfirmed = false
+    root.setupCancelRequested = false
+    root.setupCleanupPending = false
+    setupVersionProcess.running = true
+    return true
+  }
+
+  function startSetup() {
+    return root.beginSetup()
+  }
+
+  function waitForInstallation() {
+    if (!root.setupActive) return false
+    root.setupStep = "install"
+    root.setupErrorCode = ""
+    setupInstallTimer.restart()
+    root.checkSetupDependency()
+    return true
+  }
+
+  function checkSetupDependency() {
+    if (!root.setupActive || setupVersionProcess.running) return false
+    setupVersionProcess.running = true
+    return true
+  }
+
+  function continueSetup() {
+    if (!root.setupActive || root.setupBusy) return false
+    root.setupErrorCode = ""
+    if (root.setupStep === "pairingReset") {
+      root.beginSetupProcess()
+      return true
+    }
+    if (root.setupStep === "allowNotifications") {
+      root.setupAllowConfirmed = true
+      root.setupStep = "complete"
+      if (root.setupCompleteReceived && !setupProcess.running) root.startServiceAfterSetup()
+      return true
+    }
+    return false
+  }
+
+  function handleSetupDependency(exitCode, output) {
+    if (!root.setupActive) return
+    if (exitCode !== 0) {
+      root.setupStep = "install"
+      return
+    }
+    try {
+      Contract.parseVersion(output)
+      setupInstallTimer.stop()
+      setupDoctorProcess.running = true
+    } catch (error) {
+      root.setupErrorCode = "unsupported-api-version"
+      root.setupStep = "error"
+    }
+  }
+
+  function handleDoctor(exitCode, output) {
+    if (!root.setupActive) return
+    if (exitCode !== 0) {
+      root.setupErrorCode = "doctor-failed"
+      root.setupStep = "error"
+      return
+    }
+    try {
+      var doctor = Contract.parseDoctor(output)
+      if (!doctor.ok) {
+        root.setupErrorCode = "doctor-failed"
+        root.setupStep = "error"
+        return
+      }
+      root.setupStep = "pairingReset"
+    } catch (error) {
+      root.setupErrorCode = "doctor-failed"
+      root.setupStep = "error"
+    }
+  }
+
+  function beginSetupProcess() {
+    root.setupStep = "pairing"
+    // Always stop the production unit first. An unconfigured enabled unit can
+    // be in a restart loop even when the cached is-active result is false.
+    // Starting setup without this stop lets the two daemon processes compete.
+    setupStopProcess.running = true
+  }
+
+  function handleSetupLine(line) {
+    if (!root.setupActive || root.setupCancelRequested) return
+    try {
+      var event = Contract.parseSetupEvent(String(line).trim())
+      if (event.event === "state") {
+        if (event.state === "waiting-for-iphone") root.setupStep = "pairing"
+        else if (event.state === "verifying-ancs" && root.setupStep !== "allowNotifications" && root.setupStep !== "complete") root.setupStep = "pairing"
+        else if (event.state === "applying-configuration" && !root.setupAllowConfirmed) root.setupStep = "allowNotifications"
+      } else if (event.event === "confirmation-request") {
+        root.setupDeviceName = event.deviceName
+        root.setupPasskey = event.passkey || ""
+        root.setupRequestId = event.requestId
+        root.setupStep = "confirmation"
+      } else if (event.event === "complete") {
+        root.setupCompleteReceived = true
+        if (!root.setupAllowConfirmed) root.setupStep = "allowNotifications"
+      } else if (event.event === "error") {
+        root.setupErrorCode = event.code || "setup-failed"
+        root.setupStep = "error"
+      }
+    } catch (error) {
+      root.setupErrorCode = "invalid-setup-output"
+      root.setupStep = "error"
+      root.setupProcess.running = false
+    }
+  }
+
+  function confirmPairing(accept) {
+    if (!root.setupActive || root.setupStep !== "confirmation" || !setupProcess.running)
+      return false
+    setupProcess.write(Commands.setupResponse(accept ? "confirm" : "reject", root.setupRequestId, accept))
+    root.setupStep = accept ? "allowNotifications" : "error"
+    if (!accept) root.setupErrorCode = "pairing-rejected"
+    return true
+  }
+
+  function retrySetup() {
+    if (!root.setupActive || root.setupBusy) return false
+    root.setupErrorCode = ""
+    root.setupCompleteReceived = false
+    root.setupAllowConfirmed = false
+    root.setupStep = "checking"
+    setupVersionProcess.running = true
+    return true
+  }
+
+  function cancelSetup() {
+    if (!root.setupActive) return false
+    root.setupCancelRequested = true
+    var processWasRunning = setupProcess.running || setupStopProcess.running
+      || setupVersionProcess.running || setupDoctorProcess.running || setupEnableProcess.running
+    if (setupProcess.running) {
+      setupProcess.write(Commands.setupResponse("cancel"))
+      setupProcess.running = false
+    }
+    setupStopProcess.running = false
+    setupVersionProcess.running = false
+    setupDoctorProcess.running = false
+    setupEnableProcess.running = false
+    setupInstallTimer.stop()
+    root.setupCleanupPending = processWasRunning
+    if (processWasRunning) {
+      root.setupStep = "canceling"
+    } else {
+      root.resetCanceledSetup()
+    }
+    return true
+  }
+
+  function resetCanceledSetup() {
+    root.setupActive = false
+    root.setupStep = "idle"
+    root.setupErrorCode = ""
+    root.setupCompleteReceived = false
+    root.setupAllowConfirmed = false
+    root.setupCleanupPending = false
+  }
+
+  function finishCanceledSetupIfReady() {
+    if (!root.setupCleanupPending) return
+    if (setupProcess.running || setupStopProcess.running || setupVersionProcess.running
+      || setupDoctorProcess.running || setupEnableProcess.running) return
+    root.resetCanceledSetup()
+  }
+
+  function finishSetup() {
+    if (root.setupStep !== "complete" || setupProcess.running) return false
+    root.setupActive = false
+    root.setupStep = "idle"
+    root.setupErrorCode = ""
+    root.setupCompleteReceived = false
+    root.setupAllowConfirmed = false
+    root.refresh()
+    return true
+  }
+
+  function startServiceAfterSetup() {
+    if (!root.setupActive || !root.setupCompleteReceived || !root.setupAllowConfirmed) return
+    setupEnableProcess.running = true
   }
 
   function handleServiceControlExit(exitCode) {
@@ -235,6 +447,95 @@ Item {
     id: powerProcess
     command: Commands.bluetoothPowerOn()
     onExited: function(exitCode) { root.handlePowerExit(exitCode) }
+  }
+
+  Process {
+    id: setupVersionProcess
+    command: Commands.daemon("version")
+    stdout: StdioCollector { id: setupVersionStdout; waitForEnd: true }
+    stderr: StdioCollector { waitForEnd: true }
+    onExited: function(exitCode) {
+      if (root.setupCancelRequested) root.finishCanceledSetupIfReady()
+      else root.handleSetupDependency(exitCode, String(setupVersionStdout.text || ""))
+    }
+  }
+
+  Process {
+    id: setupDoctorProcess
+    command: Commands.daemon("doctor")
+    stdout: StdioCollector { id: setupDoctorStdout; waitForEnd: true }
+    stderr: StdioCollector { waitForEnd: true }
+    onExited: function(exitCode) {
+      if (root.setupCancelRequested) root.finishCanceledSetupIfReady()
+      else root.handleDoctor(exitCode, String(setupDoctorStdout.text || ""))
+    }
+  }
+
+  Process {
+    id: setupStopProcess
+    command: Commands.systemd("stop")
+    stderr: StdioCollector { waitForEnd: true }
+    onExited: function(exitCode) {
+      if (root.setupCancelRequested) {
+        root.finishCanceledSetupIfReady()
+        return
+      }
+      if (!root.setupActive) return
+      if (exitCode === 0) setupProcess.running = true
+      else {
+        root.setupErrorCode = "service-stop-failed"
+        root.setupStep = "error"
+      }
+    }
+  }
+
+  Process {
+    id: setupProcess
+    command: Commands.daemon("setup")
+    stdinEnabled: true
+    stdout: SplitParser { onRead: function(line) { root.handleSetupLine(line) } }
+    stderr: StdioCollector { waitForEnd: true }
+    onExited: function(exitCode) {
+      if (root.setupCancelRequested) {
+        root.finishCanceledSetupIfReady()
+        return
+      }
+      if (!root.setupActive) return
+      if (exitCode === 0 && root.setupCompleteReceived) {
+        if (root.setupAllowConfirmed) root.startServiceAfterSetup()
+        else root.setupStep = "allowNotifications"
+      }
+      else if (root.setupStep !== "error") {
+        root.setupErrorCode = "setup-failed"
+        root.setupStep = "error"
+      }
+    }
+  }
+
+  Process {
+    id: setupEnableProcess
+    command: Commands.systemdEnableNow()
+    stderr: StdioCollector { waitForEnd: true }
+    onExited: function(exitCode) {
+      if (root.setupCancelRequested) {
+        root.finishCanceledSetupIfReady()
+        return
+      }
+      if (!root.setupActive) return
+      if (exitCode === 0) {
+        root.refresh()
+      } else {
+        root.setupErrorCode = "service-start-failed"
+        root.setupStep = "error"
+      }
+    }
+  }
+
+  Timer {
+    id: setupInstallTimer
+    interval: 2000
+    repeat: true
+    onTriggered: root.checkSetupDependency()
   }
 
   Timer {

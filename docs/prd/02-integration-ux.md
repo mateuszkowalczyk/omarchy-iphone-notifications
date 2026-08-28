@@ -2,24 +2,27 @@
 
 ## Contract consumption
 
-Consume API version 1 exactly as defined by the daemon's canonical [`02-machine-api.md`](https://github.com/mateuszkowalczyk/ancs-bridge/blob/f10b5ea663d12b4ac347d44972b9e671bf002cd7/docs/prd/02-machine-api.md). Use the daemon [README](https://github.com/mateuszkowalczyk/ancs-bridge/blob/f10b5ea663d12b4ac347d44972b9e671bf002cd7/README.md) for the supported CLI workflow. Ignore unknown additive fields, but reject unsupported versions, malformed required fields, unsafe unknown states, and invalid Bluetooth addresses before state-changing operations.
+Consume API version 1 exactly as defined by the daemon's canonical [`02-machine-api.md`](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/docs/prd/02-machine-api.md). Use the daemon [README](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/README.md) for the supported CLI workflow. Ignore unknown additive fields, but reject unsupported versions, malformed required fields, unsafe unknown states, and invalid Bluetooth addresses before state-changing operations.
 
 Machine-readable stdout is JSON/JSONL; stderr is diagnostic text. Never interpolate either into shell source.
 
 ## End-to-end setup flow
 
 1. Ensure Bluetooth is on with `omarchy bluetooth power on`.
-2. Check daemon presence/API; when absent, open a visible terminal for `omarchy pkg aur add ancs-bridge` and detect completion through `ancs-bridge version`.
-3. Run `ancs-bridge doctor`.
+2. Check daemon presence/API and run `ancs-bridge doctor` behind one user-facing readiness screen; when absent, open a visible terminal for `omarchy pkg aur add ancs-bridge` and detect completion through `ancs-bridge version`. Proceed directly to pairing preparation when the checks succeed.
+3. If the iPhone was paired before, instruct the user to remove the old Bluetooth pairing on Omarchy and the iPhone, and wait for confirmation before continuing.
 4. Reuse an existing paired iPhone only when diagnostics prove ANCS readiness; otherwise explicitly confirm forget/re-pair.
 5. Stop `ancs-bridge.service` before launching setup so GATT registrations cannot conflict.
 6. Launch `ancs-bridge setup` with stdin enabled. Pass `--repair` only for an explicitly confirmed repair flow; setup JSONL is unconditional and phone-audio suppression is always applied by the daemon.
 7. Daemon captures adapter state, registers HID GATT/setup advertisement and temporary pairing agent, then waits for iPhone-initiated pairing.
-8. Show the incoming identity/passkey and return the user's explicit confirmation through the opaque request ID.
+8. Show the pairing code and tell the user to tap `Pair` on the iPhone first, then confirm in the panel. Return the user's explicit `confirm` or `reject` command for the active confirmation.
 9. Daemon accepts/trusts only that phone, writes configuration, applies its exact-device and output-only audio policy, restores adapter state, and exits.
-10. Enable/start the user service.
-11. Production daemon registers runtime GATT/advertisement and waits for the iPhone connection.
-12. Declare setup successful only when runtime status reaches `ready`.
+10. Tell the user to tap `Allow` on the iPhone to allow notification forwarding and wait for confirmation in the panel.
+11. Enable/start the user service only after that confirmation.
+12. Production daemon registers runtime GATT/advertisement and waits for the iPhone connection.
+13. Declare the wizard complete after the user confirms the Allow action and
+    service startup has been requested; runtime status may remain waiting until
+    the iPhone connects.
 
 Malformed JSONL or unexpected setup exit is a recoverable UI failure. Show safe diagnostics and allow retry. Cancellation must terminate setup and wait for daemon cleanup before allowing another setup or starting the production service.
 

@@ -5,10 +5,10 @@ Source-only Omarchy shell plugin for the installed [`ancs-bridge`](https://githu
 ## Compatibility
 
 The initial implementation targets machine API v1 at daemon commit
-[`f10b5ea`](https://github.com/mateuszkowalczyk/ancs-bridge/tree/f10b5ea663d12b4ac347d44972b9e671bf002cd7)
+[`c4544e0`](https://github.com/mateuszkowalczyk/ancs-bridge/tree/c4544e0)
 (package version `0.1.0`). The canonical contract is the daemon's
-[machine API](https://github.com/mateuszkowalczyk/ancs-bridge/blob/f10b5ea663d12b4ac347d44972b9e671bf002cd7/docs/prd/02-machine-api.md);
-the daemon [README](https://github.com/mateuszkowalczyk/ancs-bridge/blob/f10b5ea663d12b4ac347d44972b9e671bf002cd7/README.md)
+[machine API](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/docs/prd/02-machine-api.md);
+the daemon [README](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/README.md)
 describes the user-facing workflow.
 
 The plugin targets Omarchy 4, Quickshell 0.3, BlueZ 5.87, the validated Intel

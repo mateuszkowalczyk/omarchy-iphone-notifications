@@ -68,6 +68,17 @@ test("renders every top-level dashboard state and fixed guidance", () => {
   }
 })
 
+test("keeps setup entry visible before the inactive service is enabled", () => {
+  const model = Dashboard.compactModel(service({
+    serviceActive: false,
+    serviceState: "inactive",
+    status: status({ state: "unconfigured", deviceAddress: null, deviceName: null }),
+    uiState: "setup-required"
+  }))
+
+  assert.equal(model.status, "SETUP REQUIRED")
+})
+
 test("shows metadata and excludes notification payload content", () => {
   const model = Dashboard.viewModel(service({
     status: status({
@@ -256,5 +267,24 @@ test("bar and panel use shell service injection and panel routing", () => {
   assert.match(panelSource, /horizontalAlignment: Text\.AlignRight/)
   assert.doesNotMatch(panelSource, /CONNECTION|NOTIFICATIONS|LAST NOTIFICATION/)
   assert.doesNotMatch(panelSource, /Color\.outline/)
-  assert.match(panelSource, /onCloseRequested: root\.close\(\)/)
+  assert.match(panelSource, /onCloseRequested: root\.setupVisible \? root\.cancelSetup\(\) : root\.close\(\)/)
+  assert.match(panelSource, /setupVisible/)
+  assert.match(panelSource, /Start setup/)
+  assert.match(panelSource, /omarchy launch terminal omarchy pkg aur add ancs-bridge/)
+  assert.match(panelSource, /Confirm/)
+  assert.match(panelSource, /Confirm pairing/)
+  assert.match(panelSource, /Reject/)
+  assert.match(panelSource, /setupPasskey/)
+  assert.match(panelSource, /Settings → Bluetooth/)
+  assert.match(panelSource, /&quot;omarchy&quot;/)
+  assert.match(panelSource, /root\.bridgeService\.setupMessage/)
+  assert.match(panelSource, /pairingReset/)
+  assert.doesNotMatch(panelSource, /checksReady/)
+  assert.match(panelSource, /allowNotifications/)
+  assert.match(panelSource, /root\.setupStep === "allowNotifications"\) \{\n      if \(root\.setupActionIndex === 0\) setup\.continueSetup\(\)/)
+  assert.match(panelSource, /tap <b>Allow<\/b>/)
+  assert.doesNotMatch(panelSource, /dependencyReady/)
+  assert.doesNotMatch(panelSource, /systemReady/)
+  assert.doesNotMatch(panelSource, /setupStep === "welcome"/)
+  assert.doesNotMatch(panelSource, /root\.setupStep === "finishing"/)
 })
