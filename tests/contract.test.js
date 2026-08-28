@@ -107,8 +107,8 @@ test("queues refresh requests that arrive during an active refresh", () => {
 test("keeps setup and production service control mutually exclusive", () => {
   const serviceSource = fs.readFileSync(path.join(__dirname, "..", "Service.qml"), "utf8")
 
-  assert.match(serviceSource, /serviceToggleAvailable: root\.daemonAvailable && root\.apiCompatible && !root\.setupActive/)
-  assert.match(serviceSource, /function beginSetup\(\) \{\n    if \(root\.setupActive \|\| root\.serviceChanging\) return false/)
+  assert.match(serviceSource, /serviceToggleAvailable: root\.daemonAvailable && root\.apiCompatible[\s\S]+!root\.setupActive && !root\.pairingResetActive/)
+  assert.match(serviceSource, /function beginSetup\(\) \{\n    if \(root\.setupActive \|\| root\.serviceChanging \|\| root\.pairingResetActive\) return false/)
   assert.match(serviceSource, /command: Commands\.daemon\("setup"\)/)
   assert.match(serviceSource, /stdinEnabled: true/)
   assert.match(serviceSource, /Commands\.setupResponse\("cancel"\)/)
@@ -133,6 +133,24 @@ test("keeps setup and production service control mutually exclusive", () => {
   assert.doesNotMatch(serviceSource, /root\.setupStep = "checksReady"/)
   assert.match(serviceSource, /function continueSetup\(\)/)
   assert.doesNotMatch(serviceSource, /event\.state === "checking-environment"\) root\.setupStep = "doctor"/)
+})
+
+test("runs pairing reset through fixed teardown and verifies daemon and service state", () => {
+  const serviceSource = fs.readFileSync(path.join(__dirname, "..", "Service.qml"), "utf8")
+
+  assert.match(serviceSource, /pairingResetAvailable: PairingReset\.eligible\(root\)/)
+  assert.match(serviceSource, /function beginPairingReset\(\)[\s\S]+if \(!root\.pairingResetAvailable\) return false[\s\S]+root\.pairingResetStep = "cleaning"[\s\S]+pairingResetProcess\.running = true/)
+  assert.doesNotMatch(serviceSource, /function confirmPairingReset\(/)
+  assert.match(serviceSource, /command: Commands\.daemon\("teardown", \{ forgetDevice: true \}\)/)
+  assert.match(serviceSource, /command: Commands\.systemd\("is-active"\)/)
+  assert.match(serviceSource, /command: Commands\.systemd\("is-enabled"\)/)
+  assert.match(serviceSource, /PairingReset\.verificationResult\([\s\S]+root\.status, root\.serviceState, root\.serviceEnabledState, root\.commandError/)
+  assert.match(serviceSource, /result === "success"[\s\S]+root\.pairingResetActive = false/)
+  assert.match(serviceSource, /result === "invalid" \|\| root\.pairingResetCheckAttempts >= root\.pairingResetMaxChecks/)
+  assert.match(serviceSource, /root\.pairingResetErrorCode = "teardown-failed"/)
+  assert.match(serviceSource, /root\.pairingResetErrorCode = "reset-verification-failed"/)
+  assert.match(serviceSource, /function retryPairingReset\(\)[\s\S]+pairingResetProcess\.running = true/)
+  assert.doesNotMatch(serviceSource, /sudo|pkexec|bluetoothctl|org\.bluez\.Device1\.Connect/)
 })
 
 test("handles missing dependency and service handoff races without false setup states", () => {

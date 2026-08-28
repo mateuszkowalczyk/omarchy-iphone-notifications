@@ -11,9 +11,9 @@ Machine-readable stdout is JSON/JSONL; stderr is diagnostic text. Never interpol
 1. Ensure Bluetooth is on with `omarchy bluetooth power on`.
 2. Check daemon presence/API and run `ancs-bridge doctor` behind one user-facing readiness screen; when absent, open a visible terminal for `omarchy pkg aur add ancs-bridge` and detect completion through `ancs-bridge version`. Proceed directly to pairing preparation when the checks succeed.
 3. If the iPhone was paired before, instruct the user to remove the old Bluetooth pairing on Omarchy and the iPhone, and wait for confirmation before continuing.
-4. Reuse an existing paired iPhone only when diagnostics prove ANCS readiness; otherwise explicitly confirm forget/re-pair.
+4. Reuse an existing paired iPhone only when diagnostics prove ANCS readiness; otherwise require the old pairing to be forgotten before standard setup. A configured missing bond uses `Set up again` first.
 5. Stop `ancs-bridge.service` before launching setup so GATT registrations cannot conflict.
-6. Launch `ancs-bridge setup` with stdin enabled. Pass `--repair` only for an explicitly confirmed repair flow; setup JSONL is unconditional and phone-audio suppression is always applied by the daemon.
+6. Launch `ancs-bridge setup` with stdin enabled and do not pass `--repair`; pairing reset returns to unconfigured state before another standard setup. Setup JSONL is unconditional and phone-audio suppression is always applied by the daemon.
 7. Daemon captures adapter state, registers HID GATT/setup advertisement and temporary pairing agent, then waits for iPhone-initiated pairing.
 8. Show the pairing code and tell the user to tap `Pair` on the iPhone first, then confirm in the panel. Return the user's explicit `confirm` or `reject` command for the active confirmation.
 9. Daemon accepts/trusts only that phone, writes configuration, applies its exact-device and output-only audio policy, restores adapter state, and exits.
@@ -52,7 +52,10 @@ Normal reconnect is incoming from the iPhone:
 
 On disconnect the daemon clears only session state and resumes advertising/waiting. On BlueZ restart, adapter loss, or resume, it rebuilds stale handles with 1/2/5/10/30-second backoff and five-second reconciliation.
 
-Neither component routinely calls generic `Device1.Connect()`. Recover connection restarts/re-registers the daemon and provides precise iPhone guidance rather than looping attempts.
+Neither component routinely calls generic `Device1.Connect()`. A confirmed
+missing configured bond is not repaired in place; the panel offers an explicit
+`Set up again` action that removes the old integration state before another
+standard setup.
 
 Routine reconnect should need no desktop action and no repeated iPhone Settings visit.
 
@@ -62,10 +65,10 @@ Explain that suppression creates an exact-address WirePlumber rule owned by the 
 
 The plugin does not generate the rule itself. It asks the daemon to apply/remove it and reports the result. In the current daemon contract, setup applies this policy automatically; the plugin discloses it but does not offer a setup-time opt-out. Hardware acceptance must prove ANCS remains ready and AirPods playback/microphone remain functional.
 
-## Disable, re-pair, and remove
+## Disable, reset pairing, and remove
 
 - Disable bridge stops/disables the user service but retains package, pairing, and configuration for later re-enable.
-- Re-pair stops the service, obtains explicit confirmation before forgetting the old phone when needed, reruns `ancs-bridge setup --repair`, and restarts only after success.
+- Set up again is offered only when daemon status confirms the configured bond is missing. Activating it immediately runs `ancs-bridge teardown --forget-device`, verifies the bridge is unconfigured and inactive, and returns to the standard setup-required dashboard without starting setup automatically; there is no second confirmation screen.
 - Remove integration stops/disables service, runs `ancs-bridge teardown`, removes/reverts audio suppression, then optionally forgets the phone.
 - Package removal is a separate visible-terminal action.
 - Documentation warns that direct plugin deletion cannot run cleanup.

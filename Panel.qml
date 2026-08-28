@@ -19,6 +19,8 @@ Panel {
   property bool toggleFocused: false
   property bool setupMode: false
   property int setupActionIndex: 0
+  property bool pairingResetMode: false
+  property int pairingResetActionIndex: 0
 
   readonly property var effectiveBar: root.bar || (root.shell && root.shell.bar ? root.shell.bar : null)
   readonly property var resolvedBarWidget: root.effectiveBar && typeof root.effectiveBar.findPanelWidget === "function"
@@ -33,9 +35,14 @@ Panel {
   readonly property color secondaryForeground: Qt.darker(root.contentForeground, 1.4)
   readonly property var bridgeService: service || (shell && typeof shell.serviceFor === "function" ? shell.serviceFor(moduleName) : null)
   readonly property var compact: Dashboard.compactModel(root.bridgeService)
+  readonly property var dashboard: Dashboard.viewModel(root.bridgeService)
   readonly property string setupStep: root.bridgeService && root.bridgeService.setupActive
     ? root.bridgeService.setupStep : "idle"
   readonly property bool setupVisible: root.setupMode && !!root.bridgeService && root.bridgeService.setupActive
+  readonly property string pairingResetStep: root.bridgeService && root.bridgeService.pairingResetActive
+    ? root.bridgeService.pairingResetStep : "idle"
+  readonly property bool pairingResetVisible: root.pairingResetMode && !!root.bridgeService
+    && root.bridgeService.pairingResetActive
   readonly property bool setupEntryAvailable: ["SETUP REQUIRED", "INSTALL REQUIRED", "UPGRADE REQUIRED"].indexOf(root.compact.status) !== -1
 
   function refreshService() {
@@ -55,6 +62,44 @@ Panel {
       Qt.callLater(function() { keyCatcher.forceActiveFocus() })
     }
   }
+
+  function startPairingReset() {
+    if (!root.bridgeService || !root.bridgeService.beginPairingReset) return
+    if (root.bridgeService.beginPairingReset()) {
+      root.pairingResetMode = true
+      root.pairingResetActionIndex = 0
+      Qt.callLater(function() { keyCatcher.forceActiveFocus() })
+    }
+  }
+
+  function activatePairingResetAction() {
+    var reset = root.bridgeService
+    if (!reset) return
+    if (root.pairingResetStep === "error") {
+      if (root.pairingResetActionIndex === 0) reset.retryPairingReset()
+      else root.closePairingReset()
+    }
+  }
+
+  function closePairingReset() {
+    if (!root.bridgeService) return
+    if (root.bridgeService.pairingResetBusy) {
+      root.close()
+      return
+    }
+    if (root.bridgeService.backFromPairingReset) root.bridgeService.backFromPairingReset()
+    root.pairingResetMode = false
+    root.pairingResetActionIndex = 0
+  }
+
+  function movePairingResetAction(delta) {
+    if (root.pairingResetActionCount <= 0) return
+    root.pairingResetActionIndex = Math.max(0, Math.min(
+      root.pairingResetActionCount - 1, root.pairingResetActionIndex + delta))
+  }
+
+  readonly property int pairingResetActionCount: root.pairingResetVisible
+    && root.pairingResetStep === "error" ? 2 : 0
 
   function activateSetupAction() {
     var setup = root.bridgeService
@@ -119,6 +164,7 @@ Panel {
     if (root.opened) {
       root.toggleFocused = false
       if (root.bridgeService && root.bridgeService.setupActive) root.setupMode = true
+      if (root.bridgeService && root.bridgeService.pairingResetActive) root.pairingResetMode = true
       root.captureFocusRestoreItem()
       Qt.callLater(function() { keyCatcher.forceActiveFocus() })
       root.refreshService()
@@ -142,12 +188,13 @@ Panel {
     centerOnBar: !root.resolvedAnchorItem
     focusTarget: keyCatcher
     contentWidth: panel.fittedContentWidth(Style.space(380))
-    contentHeight: panel.fittedContentHeight(root.setupVisible ? setupColumn.implicitHeight : column.implicitHeight)
+    contentHeight: panel.fittedContentHeight(root.setupVisible ? setupColumn.implicitHeight
+      : (root.pairingResetVisible ? pairingResetColumn.implicitHeight : column.implicitHeight))
 
     Column {
       id: column
       anchors.fill: parent
-      visible: !root.setupVisible
+      visible: !root.setupVisible && !root.pairingResetVisible
       spacing: Style.space(12)
 
       Item {
@@ -244,6 +291,31 @@ Panel {
           hasCursor: root.setupActionIndex === 0
           onHovered: function(hovered) { if (hovered) root.setupActionIndex = 0 }
           onClicked: root.startSetup()
+        }
+      }
+
+      Text {
+        visible: !!(root.bridgeService && root.bridgeService.pairingResetAvailable)
+        width: parent.width
+        text: root.dashboard.guidance
+        color: root.secondaryForeground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.WordWrap
+      }
+
+      Row {
+        visible: !!(root.bridgeService && root.bridgeService.pairingResetAvailable)
+        width: parent.width
+        spacing: Style.space(8)
+
+        Button {
+          text: "Set up again"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: !root.toggleFocused
+          onHovered: function(hovered) { if (hovered) root.toggleFocused = false }
+          onClicked: root.startPairingReset()
         }
       }
 
@@ -457,12 +529,69 @@ Panel {
       }
     }
 
+    Column {
+      id: pairingResetColumn
+      anchors.fill: parent
+      visible: root.pairingResetVisible
+      spacing: Style.space(12)
+
+      Text {
+        width: parent.width
+        text: root.bridgeService ? root.bridgeService.pairingResetTitle : "Set up again"
+        color: root.contentForeground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.title
+        font.bold: true
+        wrapMode: Text.WordWrap
+      }
+
+      Text {
+        width: parent.width
+        text: root.bridgeService ? root.bridgeService.pairingResetMessage : ""
+        color: root.secondaryForeground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.WordWrap
+      }
+
+      Item { width: parent.width; implicitHeight: Style.space(4) }
+
+      Row {
+        width: parent.width
+        spacing: Style.space(8)
+
+        Button {
+          visible: root.pairingResetStep === "error"
+          text: "Retry"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.pairingResetActionIndex === 0
+          onHovered: function(hovered) { if (hovered) root.pairingResetActionIndex = 0 }
+          onClicked: root.activatePairingResetAction()
+        }
+
+        Button {
+          visible: root.pairingResetStep === "error"
+          text: "Back"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.pairingResetActionIndex === 1
+          onHovered: function(hovered) { if (hovered) root.pairingResetActionIndex = 1 }
+          onClicked: root.closePairingReset()
+        }
+      }
+    }
+
     PanelKeyCatcher {
       id: keyCatcher
       anchors.fill: parent
       z: 10
 
       onMoveRequested: function(dx, dy) {
+        if (root.pairingResetVisible) {
+          if (dx !== 0) root.movePairingResetAction(dx)
+          return
+        }
         if (root.setupVisible) {
           if (dx !== 0) root.moveSetupAction(dx)
           return
@@ -470,12 +599,17 @@ Panel {
         if (dx > 0) root.toggleFocused = true
         else if (dx < 0) root.toggleFocused = false
       }
-      onActivateRequested: root.setupVisible ? root.activateSetupAction()
+      onActivateRequested: root.pairingResetVisible ? root.activatePairingResetAction()
+        : root.setupVisible ? root.activateSetupAction()
         : (root.setupEntryAvailable && !root.toggleFocused
-          ? root.startSetup() : (root.toggleFocused ? root.toggleService() : root.refreshService()))
-      onCloseRequested: root.setupVisible ? root.cancelSetup() : root.close()
+          ? root.startSetup()
+          : (root.bridgeService && root.bridgeService.pairingResetAvailable && !root.toggleFocused
+            ? root.startPairingReset() : (root.toggleFocused ? root.toggleService() : root.refreshService())))
+      onCloseRequested: root.pairingResetVisible ? root.closePairingReset()
+        : (root.setupVisible ? root.cancelSetup() : root.close())
       onTabRequested: function(direction) {
-        if (root.setupVisible) root.moveSetupAction(direction)
+        if (root.pairingResetVisible) root.movePairingResetAction(direction)
+        else if (root.setupVisible) root.moveSetupAction(direction)
         else root.toggleFocused = direction > 0
       }
     }

@@ -31,7 +31,7 @@ The plugin detects completion by checking the binary and `ancs-bridge version`; 
 - Keep stdout machine parsing separate from stderr presentation.
 - Treat malformed output as an integration error, not executable input.
 - Debounce/back off package detection, status polling, Bluetooth power, and recovery actions.
-- Require explicit confirmation for forgetting a phone, changing audio suppression, or removing integration.
+- Require explicit confirmation for general phone forgetting, audio-policy changes, or integration removal. The narrowly eligible `Set up again` action is itself the explicit user action and may immediately run teardown with device forgetting when fresh daemon status proves the configured bond is already missing.
 
 ## Privacy
 

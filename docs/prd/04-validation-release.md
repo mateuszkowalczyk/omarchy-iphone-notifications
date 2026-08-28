@@ -18,6 +18,7 @@
 - Wizard transitions, passkey confirmation/rejection, cancellation, retry, and unexpected setup exit.
 - Exact fixed argv for AUR installation, Bluetooth power, systemd operations, daemon setup/status/teardown, and package removal.
 - No repeated panel auto-open, package/status polling storm, Bluetooth-power loop, or connection-recovery loop.
+- Pairing reset eligibility, direct fixed teardown-with-forget activation, failure handling, and verified return to the unconfigured state.
 - Removal with keep-pairing/default and forget-pairing options.
 - Visual QA of welcome, dependency, doctor, pairing, success, waiting, error, dashboard, and removal states.
 - Keyboard navigation, focus restoration, and Omarchy theme integration.
@@ -46,7 +47,7 @@ Run on Omarchy 4, Quickshell 0.3, BlueZ 5.87, the detected Intel controller, a r
 
 - Fresh guided pairing.
 - Existing-pair reuse when ANCS readiness is proven.
-- Explicit re-pair when reuse is unavailable.
+- Set up again after a confirmed missing bond, ending in a verified unconfigured state before another fresh setup.
 - Wrong-device rejection, passkey rejection, cancellation, timeout, and retry.
 - Representative app notifications while locked/unlocked and under different preview settings.
 - Added, Modified, and Removed notification behavior.

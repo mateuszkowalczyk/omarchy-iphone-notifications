@@ -3,6 +3,7 @@ const fs = require("node:fs")
 const path = require("node:path")
 const test = require("node:test")
 const Dashboard = require("../lib/Dashboard.js")
+const PairingReset = require("../lib/PairingReset.js")
 
 const timestamp = "2026-08-19T10:00:00Z"
 
@@ -113,6 +114,60 @@ test("maps stable error codes to fixed guidance and safe bar tooltips", () => {
   assert.equal(Dashboard.statusTooltip(serviceWithError), "The bridge status command failed. Check the user service.")
   assert.equal(Dashboard.barTooltip(service({ status: status({ state: "waiting-for-authorization" }), uiState: "attention" })), "iPhone notifications: authorize notifications on iPhone")
   assert.equal(Dashboard.barTooltip(service({ status: status({ state: "ready" }) })), "iPhone notifications: ready")
+})
+
+test("offers pairing reset only for a fresh confirmed missing bond with identity", () => {
+  const missingBond = service({
+    status: status({
+      state: "error",
+      reasonCode: "configured-device-not-bonded",
+      connected: false,
+      servicesResolved: false,
+      ancsAvailable: false,
+      subscribed: false
+    }),
+    uiState: "attention"
+  })
+
+  assert.equal(PairingReset.eligible(missingBond), true)
+  assert.match(Dashboard.viewModel(missingBond).guidance, /Set up again/)
+
+  const ineligible = [
+    service({ status: status({ state: "waiting-for-phone", connected: false }) }),
+    service({ status: status({ state: "waiting-for-authorization", reasonCode: null }) }),
+    service({ status: status({ state: "backoff", reasonCode: "configured-device-not-bonded" }) }),
+    service({ status: status({ state: "error", reasonCode: "configured-device-not-bonded", stale: true }) }),
+    service({ status: status({ state: "error", reasonCode: "configured-device-not-bonded", deviceAddress: null }) }),
+    service({ daemonAvailable: false, status: missingBond.status }),
+    service({ apiCompatible: false, status: missingBond.status })
+  ]
+
+  for (const input of ineligible) assert.equal(PairingReset.eligible(input), false)
+})
+
+test("verifies reset only after unconfigured, inactive, and disabled are all observed", () => {
+  const unconfigured = status({ state: "unconfigured", deviceAddress: null, deviceName: null })
+
+  assert.equal(PairingReset.verificationResult(unconfigured, "inactive", "disabled", ""), "success")
+  assert.equal(PairingReset.verificationResult(unconfigured, "active", "disabled", ""), "pending")
+  assert.equal(PairingReset.verificationResult(unconfigured, "inactive", "enabled", ""), "pending")
+  assert.equal(PairingReset.verificationResult(status(), "inactive", "disabled", ""), "pending")
+  assert.equal(PairingReset.verificationResult(null, "inactive", "disabled", "invalid-status-output"), "invalid")
+  assert.equal(PairingReset.verificationResult(null, "inactive", "disabled", "status-command-failed"), "invalid")
+  assert.equal(PairingReset.verificationResult(unconfigured, "unknown", "disabled", ""), "invalid")
+  assert.equal(PairingReset.verificationResult(unconfigured, "inactive", "unknown", ""), "invalid")
+})
+
+test("keeps pairing-reset copy fixed and free of notification content", () => {
+  const copy = [
+    PairingReset.stepTitle("cleaning"),
+    PairingReset.stepMessage("cleaning"),
+    PairingReset.stepMessage("error", "teardown-failed"),
+    PairingReset.stepMessage("error", "reset-verification-failed")
+  ].join(" ")
+
+  assert.match(copy, /old pairing and bridge settings/)
+  assert.doesNotMatch(copy, /notification title|notification body|payload|stderr|JSON/i)
 })
 
 test("renders a compact operational summary without notification payload fields", () => {
@@ -267,7 +322,7 @@ test("bar and panel use shell service injection and panel routing", () => {
   assert.match(panelSource, /horizontalAlignment: Text\.AlignRight/)
   assert.doesNotMatch(panelSource, /CONNECTION|NOTIFICATIONS|LAST NOTIFICATION/)
   assert.doesNotMatch(panelSource, /Color\.outline/)
-  assert.match(panelSource, /onCloseRequested: root\.setupVisible \? root\.cancelSetup\(\) : root\.close\(\)/)
+  assert.match(panelSource, /onCloseRequested: root\.pairingResetVisible \? root\.closePairingReset\(\)/)
   assert.match(panelSource, /setupVisible/)
   assert.match(panelSource, /Start setup/)
   assert.match(panelSource, /Quickshell\.execDetached\(Commands\.INSTALL_TERMINAL_ARGV\)/)
@@ -287,4 +342,10 @@ test("bar and panel use shell service injection and panel routing", () => {
   assert.doesNotMatch(panelSource, /systemReady/)
   assert.doesNotMatch(panelSource, /setupStep === "welcome"/)
   assert.doesNotMatch(panelSource, /root\.setupStep === "finishing"/)
+  assert.match(panelSource, /text: "Set up again"/)
+  assert.doesNotMatch(panelSource, /text: "Remove and reset"/)
+  assert.match(panelSource, /text: "Back"/)
+  assert.match(panelSource, /if \(root\.bridgeService && root\.bridgeService\.pairingResetActive\) root\.pairingResetMode = true/)
+  assert.match(panelSource, /root\.pairingResetVisible \? root\.activatePairingResetAction\(\)/)
+  assert.match(panelSource, /if \(root\.bridgeService\.pairingResetBusy\) \{\n      root\.close\(\)/)
 })

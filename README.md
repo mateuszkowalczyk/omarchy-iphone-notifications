@@ -42,17 +42,23 @@ same time.
 
 ## Cleanup
 
-Remove integration through the plugin so it can run:
+When the dashboard confirms that the saved iPhone pairing is missing, use
+**Set up again**. This explicit recovery action immediately delegates cleanup to:
 
 ```text
-ancs-bridge teardown
+ancs-bridge teardown --forget-device
 ```
 
-Use `--forget-device` only after explicit confirmation. Before a fresh setup
-test, reset daemon-owned state with `ancs-bridge teardown --forget-device`,
-verify `ancs-bridge status` reports `unconfigured`, verify the user service is
-inactive and disabled, and forget the Linux host from the iPhone's Bluetooth
-settings. Do not delete daemon configuration, bonds, or audio rules directly.
+The daemon removes its configuration, audio policy, WirePlumber integration,
+user-service state, and the Linux-side Bluetooth bond. The plugin reports
+success only after status is `unconfigured` and the user service is inactive
+and disabled. It then returns to the normal setup-required dashboard; it does
+not start setup automatically.
+
+Before pairing again, also forget the Linux host from the iPhone in
+**Settings → Bluetooth**, because Linux-side cleanup cannot remove the entry
+stored by iOS. Do not delete daemon configuration, bonds, or audio rules
+directly.
 
 Deleting this plugin directory cannot perform daemon cleanup and may leave a
 service, pairing, configuration, or WirePlumber rule behind.

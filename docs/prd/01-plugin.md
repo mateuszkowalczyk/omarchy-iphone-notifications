@@ -66,8 +66,8 @@ Present these ordered steps:
 
 1. Begin with one combined readiness check covering `ancs-bridge`, machine API compatibility, Bluetooth, and system readiness. If missing, open a visible terminal with fixed arguments equivalent to `omarchy launch terminal omarchy pkg aur add ancs-bridge`; poll for binary/version completion without controlling the package-manager session. When the checks succeed, proceed directly to pairing preparation.
 2. If the iPhone was paired before, instruct the user to remove the old Bluetooth pairing on Omarchy and the iPhone, then wait for confirmation before continuing.
-3. Reuse an existing pairing only when diagnostics prove ANCS readiness; otherwise obtain explicit confirmation before forgetting/re-pairing.
-4. Stop the production user service and launch `ancs-bridge setup` with stdin enabled. Use `--repair` only for an explicitly confirmed repair of a configured, non-ready bond. Setup JSONL is the default machine output and setup always applies the daemon's exact-device and output-only phone-audio policy.
+3. Reuse an existing pairing only when diagnostics prove ANCS readiness; otherwise require the old pairing to be forgotten before standard setup. A configured missing bond uses `Set up again` first.
+4. Stop the production user service and launch `ancs-bridge setup` with stdin enabled. The plugin does not invoke `--repair`; pairing reset returns to unconfigured state before another standard setup. Setup JSONL is the default machine output and setup always applies the daemon's exact-device and output-only phone-audio policy.
 5. Show concise iPhone `Settings → Bluetooth` instructions and the pairing code. Ask the user to tap `Pair` on the iPhone first, then confirm in the panel. Send explicit `confirm`, `reject`, or `cancel` commands for the active confirmation through Quickshell [`Process.write()`](https://quickshell.org/docs/v0.3.0/types/Quickshell.Io/Process/).
 6. Explain the mandatory exact-device audio suppression, output-only Bluetooth role, and WirePlumber restart.
 7. Tell the user to tap `Allow` on the iPhone to allow notification forwarding, wait for the user's confirmation in the panel, then enable/start `ancs-bridge.service` under the user default target.
@@ -88,13 +88,16 @@ Display:
 
 Controls:
 
-- Restart bridge.
-- Recover connection.
-- Re-pair.
+- Set up again after a confirmed missing pairing.
 - Disable bridge.
 - Remove integration.
 
-Recover connection restarts/re-registers the daemon and asks the user to tap the Linux host on the iPhone when necessary. It must not create a connection-spam loop.
+When daemon status confirms that the configured iPhone bond is missing, explain
+the problem and offer `Set up again`. Activating that explicit recovery action
+runs daemon teardown with device forgetting immediately and returns to the
+standard unconfigured state without a second confirmation screen.
+Do not offer this destructive reset for routine disconnection, reconnection,
+authorization, or other transient waiting states.
 
 Remove integration requires confirmation, stops/disables the service, runs daemon teardown, removes audio suppression, restarts WirePlumber when needed, and offers keep-pairing by default or forget-pairing. A separate visible-terminal action may remove the AUR package. Warn that directly deleting the plugin cannot execute cleanup and may leave service, package, configuration, and audio rule behind.
 

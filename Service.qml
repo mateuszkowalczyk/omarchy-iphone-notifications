@@ -5,6 +5,7 @@ import Quickshell.Bluetooth
 import "lib/Contract.js" as Contract
 import "lib/Commands.js" as Commands
 import "lib/Setup.js" as Setup
+import "lib/PairingReset.js" as PairingReset
 
 Item {
   id: root
@@ -23,6 +24,7 @@ Item {
   property string daemonVersion: ""
   property bool serviceActive: false
   property string serviceState: "unknown"
+  property string serviceEnabledState: "unknown"
   property bool serviceDisabled: false
   property bool serviceStarting: false
   property bool serviceChanging: false
@@ -51,10 +53,22 @@ Item {
   readonly property string setupTitle: Setup.stepTitle(root.setupStep)
   readonly property string setupMessage: root.setupStep === "error"
     ? Setup.errorMessage(root.setupErrorCode) : Setup.stepMessage(root.setupStep)
+  property bool pairingResetActive: false
+  property string pairingResetStep: "idle"
+  property string pairingResetErrorCode: ""
+  property int pairingResetCheckAttempts: 0
+  readonly property int pairingResetMaxChecks: 5
+  readonly property bool pairingResetAvailable: PairingReset.eligible(root)
+    && !root.setupActive && !root.serviceChanging && !root.pairingResetActive
+  readonly property bool pairingResetBusy: root.pairingResetActive
+    && (root.pairingResetStep === "cleaning" || root.pairingResetStep === "verifying")
+  readonly property string pairingResetTitle: PairingReset.stepTitle(root.pairingResetStep)
+  readonly property string pairingResetMessage: PairingReset.stepMessage(root.pairingResetStep, root.pairingResetErrorCode)
   property int powerAttempt: 0
   property double lastPowerCommandMs: 0
   readonly property int nextPowerRetryMs: Commands.backoffDelay(root.powerAttempt)
-  readonly property bool serviceToggleAvailable: root.daemonAvailable && root.apiCompatible && !root.setupActive
+  readonly property bool serviceToggleAvailable: root.daemonAvailable && root.apiCompatible
+    && !root.setupActive && !root.pairingResetActive
   readonly property bool serviceToggleChecked: root.serviceChanging ? root.serviceDesiredActive : root.serviceActive
 
   readonly property string uiState: Contract.uiStateFor(status, daemonAvailable, apiCompatible, serviceActive, commandError)
@@ -96,7 +110,7 @@ Item {
   }
 
   function beginSetup() {
-    if (root.setupActive || root.serviceChanging) return false
+    if (root.setupActive || root.serviceChanging || root.pairingResetActive) return false
     root.setupActive = true
     root.setupStep = "checking"
     root.setupErrorCode = ""
@@ -344,10 +358,75 @@ Item {
     root.refresh()
   }
 
+  function beginPairingReset() {
+    if (!root.pairingResetAvailable) return false
+    root.pairingResetActive = true
+    root.pairingResetStep = "cleaning"
+    root.pairingResetErrorCode = ""
+    root.pairingResetCheckAttempts = 0
+    pairingResetProcess.running = true
+    return true
+  }
+
+  function retryPairingReset() {
+    if (!root.pairingResetActive || root.pairingResetStep !== "error"
+      || pairingResetProcess.running) return false
+    root.pairingResetStep = "cleaning"
+    root.pairingResetErrorCode = ""
+    root.pairingResetCheckAttempts = 0
+    pairingResetProcess.running = true
+    return true
+  }
+
+  function backFromPairingReset() {
+    if (!root.pairingResetActive || root.pairingResetBusy) return false
+    pairingResetTimer.stop()
+    root.pairingResetActive = false
+    root.pairingResetStep = "idle"
+    root.pairingResetErrorCode = ""
+    root.pairingResetCheckAttempts = 0
+    root.refresh()
+    return true
+  }
+
+  function handlePairingResetExit(exitCode) {
+    if (!root.pairingResetActive) return
+    if (exitCode !== 0) {
+      root.pairingResetStep = "error"
+      root.pairingResetErrorCode = "teardown-failed"
+      return
+    }
+    root.pairingResetStep = "verifying"
+    root.pairingResetCheckAttempts = 0
+    root.refresh()
+  }
+
+  function reconcilePairingReset() {
+    if (!root.pairingResetActive || root.pairingResetStep !== "verifying") return
+    var result = PairingReset.verificationResult(
+      root.status, root.serviceState, root.serviceEnabledState, root.commandError)
+    if (result === "success") {
+      pairingResetTimer.stop()
+      root.pairingResetActive = false
+      root.pairingResetStep = "idle"
+      root.pairingResetErrorCode = ""
+      root.pairingResetCheckAttempts = 0
+      return
+    }
+    root.pairingResetCheckAttempts += 1
+    if (result === "invalid" || root.pairingResetCheckAttempts >= root.pairingResetMaxChecks) {
+      root.pairingResetStep = "error"
+      root.pairingResetErrorCode = "reset-verification-failed"
+      return
+    }
+    pairingResetTimer.restart()
+  }
+
   property string _versionOutput: ""
   property string _statusOutput: ""
   property bool _statusDone: false
   property bool _serviceDone: false
+  property bool _serviceEnabledDone: false
 
   function refresh() {
     if (root.refreshing) {
@@ -365,13 +444,15 @@ Item {
   function beginDataRefresh() {
     root._statusDone = false
     root._serviceDone = false
+    root._serviceEnabledDone = false
     root._statusOutput = ""
     statusProcess.running = true
     serviceProcess.running = true
+    serviceEnabledProcess.running = true
   }
 
   function finishDataRefresh() {
-    if (!root._statusDone || !root._serviceDone) return
+    if (!root._statusDone || !root._serviceDone || !root._serviceEnabledDone) return
     root.refreshing = false
     if (root.serviceChanging && root.serviceControlAction === "") {
       var startedFresh = root.serviceDesiredActive && root.serviceActive && root.status && !root.status.stale
@@ -382,6 +463,7 @@ Item {
       }
     }
     root.reconcileSetupHandoff()
+    root.reconcilePairingReset()
     root.startPendingRefresh()
   }
 
@@ -446,6 +528,10 @@ Item {
       if (root.parseVersionResult(exitCode)) root.beginDataRefresh()
       else {
         root.refreshing = false
+        if (root.pairingResetActive && root.pairingResetStep === "verifying") {
+          root.pairingResetStep = "error"
+          root.pairingResetErrorCode = "reset-verification-failed"
+        }
         root.startPendingRefresh()
       }
     }
@@ -477,6 +563,19 @@ Item {
   }
 
   Process {
+    id: serviceEnabledProcess
+    command: Commands.systemd("is-enabled")
+    stdout: StdioCollector { id: serviceEnabledStdout; waitForEnd: true }
+    stderr: StdioCollector { waitForEnd: true }
+    onExited: function(exitCode) {
+      var state = String(serviceEnabledStdout.text || "").trim()
+      root.serviceEnabledState = state === "enabled" ? "enabled" : (state === "disabled" ? "disabled" : "unknown")
+      root._serviceEnabledDone = true
+      root.finishDataRefresh()
+    }
+  }
+
+  Process {
     id: serviceControlProcess
     command: root.serviceControlAction !== "" ? Commands.systemd(root.serviceControlAction) : []
     onExited: function(exitCode) { root.handleServiceControlExit(exitCode) }
@@ -486,6 +585,13 @@ Item {
     id: powerProcess
     command: Commands.bluetoothPowerOn()
     onExited: function(exitCode) { root.handlePowerExit(exitCode) }
+  }
+
+  Process {
+    id: pairingResetProcess
+    command: Commands.daemon("teardown", { forgetDevice: true })
+    stderr: StdioCollector { waitForEnd: true }
+    onExited: function(exitCode) { root.handlePairingResetExit(exitCode) }
   }
 
   Process {
@@ -569,6 +675,13 @@ Item {
 
   Timer {
     id: setupHandoffTimer
+    interval: 1000
+    repeat: false
+    onTriggered: root.refresh()
+  }
+
+  Timer {
+    id: pairingResetTimer
     interval: 1000
     repeat: false
     onTriggered: root.refresh()

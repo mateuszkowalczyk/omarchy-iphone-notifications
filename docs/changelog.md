@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-08-28 — Iteration 004
+
+Iteration: `docs/tasks/archived/iteration-004-pairing-reset.md`
+
+- Added a narrowly eligible `Set up again` recovery action for confirmed missing iPhone bonds.
+- Added daemon-owned teardown verification, safe Retry/Back handling, shared progress persistence, and documented fresh-setup recovery.
+
 ## 2026-08-28 — Iteration 003
 
 Iteration: `docs/tasks/archived/iteration-003-setup-wizard.md`
