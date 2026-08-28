@@ -44,6 +44,9 @@ Item {
   property bool setupAllowConfirmed: false
   property bool setupCancelRequested: false
   property bool setupCleanupPending: false
+  property bool setupHandoffCheckPending: false
+  property int setupHandoffCheckAttempts: 0
+  readonly property int setupHandoffMaxChecks: 5
   readonly property bool setupBusy: root.setupActive && ["pairingReset", "install", "allowNotifications", "error", "complete"].indexOf(root.setupStep) === -1
   readonly property string setupTitle: Setup.stepTitle(root.setupStep)
   readonly property string setupMessage: root.setupStep === "error"
@@ -104,7 +107,8 @@ Item {
     root.setupAllowConfirmed = false
     root.setupCancelRequested = false
     root.setupCleanupPending = false
-    setupVersionProcess.running = true
+    root.resetSetupHandoffCheck()
+    root.startSetupChecks()
     return true
   }
 
@@ -125,6 +129,11 @@ Item {
     if (!root.setupActive || setupVersionProcess.running) return false
     setupVersionProcess.running = true
     return true
+  }
+
+  function startSetupChecks() {
+    root.setupStep = root.daemonAvailable ? "checking" : "install"
+    if (root.daemonAvailable) setupVersionProcess.running = true
   }
 
   function continueSetup() {
@@ -229,8 +238,8 @@ Item {
     root.setupErrorCode = ""
     root.setupCompleteReceived = false
     root.setupAllowConfirmed = false
-    root.setupStep = "checking"
-    setupVersionProcess.running = true
+    root.resetSetupHandoffCheck()
+    root.startSetupChecks()
     return true
   }
 
@@ -264,6 +273,7 @@ Item {
     root.setupCompleteReceived = false
     root.setupAllowConfirmed = false
     root.setupCleanupPending = false
+    root.resetSetupHandoffCheck()
   }
 
   function finishCanceledSetupIfReady() {
@@ -280,13 +290,41 @@ Item {
     root.setupErrorCode = ""
     root.setupCompleteReceived = false
     root.setupAllowConfirmed = false
+    root.resetSetupHandoffCheck()
     root.refresh()
     return true
   }
 
   function startServiceAfterSetup() {
     if (!root.setupActive || !root.setupCompleteReceived || !root.setupAllowConfirmed) return
+    if (setupEnableProcess.running || root.setupHandoffCheckPending) return
     setupEnableProcess.running = true
+  }
+
+  function resetSetupHandoffCheck() {
+    root.setupHandoffCheckPending = false
+    root.setupHandoffCheckAttempts = 0
+    setupHandoffTimer.stop()
+  }
+
+  function reconcileSetupHandoff() {
+    if (!root.setupHandoffCheckPending) return
+    if (!root.setupActive || root.setupStep !== "complete") {
+      root.resetSetupHandoffCheck()
+      return
+    }
+    if (root.serviceActive) {
+      root.resetSetupHandoffCheck()
+      return
+    }
+    root.setupHandoffCheckAttempts += 1
+    if (root.setupHandoffCheckAttempts >= root.setupHandoffMaxChecks) {
+      root.resetSetupHandoffCheck()
+      root.setupErrorCode = "service-start-failed"
+      root.setupStep = "error"
+      return
+    }
+    setupHandoffTimer.restart()
   }
 
   function handleServiceControlExit(exitCode) {
@@ -343,6 +381,7 @@ Item {
         root.serviceStarting = false
       }
     }
+    root.reconcileSetupHandoff()
     root.startPendingRefresh()
   }
 
@@ -522,13 +561,17 @@ Item {
         return
       }
       if (!root.setupActive) return
-      if (exitCode === 0) {
-        root.refresh()
-      } else {
-        root.setupErrorCode = "service-start-failed"
-        root.setupStep = "error"
-      }
+      if (exitCode !== 0) root.setupHandoffCheckPending = true
+      root.setupHandoffCheckAttempts = 0
+      root.refresh()
     }
+  }
+
+  Timer {
+    id: setupHandoffTimer
+    interval: 1000
+    repeat: false
+    onTriggered: root.refresh()
   }
 
   Timer {

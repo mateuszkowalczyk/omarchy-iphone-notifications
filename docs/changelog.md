@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-08-28 — Iteration 003
+
+Iteration: `docs/tasks/archived/iteration-003-setup-wizard.md`
+
+- Added a guided first-run setup wizard covering dependency checks, visible-terminal installation, iPhone pairing, notification permission, and service startup.
+- Added keyboard-complete cancellation, retry, safe failure handling, and reliable recovery from missing-daemon and service-handoff races.
+
 ## 2026-08-23 — Iteration 002
 
 Iteration: `docs/tasks/archived/iteration-002-operational-dashboard.md`

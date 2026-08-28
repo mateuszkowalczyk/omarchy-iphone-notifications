@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.Commons
 import qs.Ui
+import "lib/Commands.js" as Commands
 import "lib/Dashboard.js" as Dashboard
 import "lib/Setup.js" as Setup
 
@@ -60,7 +61,7 @@ Panel {
     if (!setup) return
     if (root.setupStep === "install") {
       if (root.setupActionIndex === 0) {
-        if (root.bar && root.bar.run) root.bar.run("omarchy launch terminal omarchy pkg aur add ancs-bridge")
+        Quickshell.execDetached(Commands.INSTALL_TERMINAL_ARGV)
         setup.waitForInstallation()
       } else if (root.setupActionIndex === 1) setup.checkSetupDependency()
       else root.cancelSetup()

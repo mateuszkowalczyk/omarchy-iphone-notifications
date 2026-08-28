@@ -270,7 +270,7 @@ test("bar and panel use shell service injection and panel routing", () => {
   assert.match(panelSource, /onCloseRequested: root\.setupVisible \? root\.cancelSetup\(\) : root\.close\(\)/)
   assert.match(panelSource, /setupVisible/)
   assert.match(panelSource, /Start setup/)
-  assert.match(panelSource, /omarchy launch terminal omarchy pkg aur add ancs-bridge/)
+  assert.match(panelSource, /Quickshell\.execDetached\(Commands\.INSTALL_TERMINAL_ARGV\)/)
   assert.match(panelSource, /Confirm/)
   assert.match(panelSource, /Confirm pairing/)
   assert.match(panelSource, /Reject/)

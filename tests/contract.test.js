@@ -62,7 +62,7 @@ test("fixed process commands never interpolate daemon output", () => {
   assert.equal(Commands.setupResponse("reject"), '{"v":1,"command":"reject"}\n')
   assert.equal(Commands.setupResponse("confirm", "opaque-id", true), '{"v":1,"command":"confirm","requestId":"opaque-id","accept":true}\n')
   assert.deepEqual(Commands.bluetoothPowerOn(), ["omarchy", "bluetooth", "power", "on"])
-  assert.equal(Commands.INSTALL_TERMINAL_COMMAND, "omarchy launch terminal omarchy pkg aur add ancs-bridge")
+  assert.deepEqual(Commands.INSTALL_TERMINAL_ARGV, ["omarchy", "launch", "terminal", "omarchy", "pkg", "aur", "add", "ancs-bridge"])
   assert.deepEqual([0, 1, 2, 99].map(Commands.backoffDelay), [1000, 2000, 5000, 30000])
 })
 
@@ -133,6 +133,18 @@ test("keeps setup and production service control mutually exclusive", () => {
   assert.doesNotMatch(serviceSource, /root\.setupStep = "checksReady"/)
   assert.match(serviceSource, /function continueSetup\(\)/)
   assert.doesNotMatch(serviceSource, /event\.state === "checking-environment"\) root\.setupStep = "doctor"/)
+})
+
+test("handles missing dependency and service handoff races without false setup states", () => {
+  const serviceSource = fs.readFileSync(path.join(__dirname, "..", "Service.qml"), "utf8")
+
+  assert.match(serviceSource, /function startSetupChecks\(\) \{\n    root\.setupStep = root\.daemonAvailable \? "checking" : "install"\n    if \(root\.daemonAvailable\) setupVersionProcess\.running = true/)
+  assert.match(serviceSource, /function beginSetup\(\)[\s\S]+root\.startSetupChecks\(\)/)
+  assert.match(serviceSource, /property bool setupHandoffCheckPending: false/)
+  assert.match(serviceSource, /if \(exitCode !== 0\) root\.setupHandoffCheckPending = true\n      root\.setupHandoffCheckAttempts = 0\n      root\.refresh\(\)/)
+  assert.match(serviceSource, /function reconcileSetupHandoff\(\)[\s\S]+if \(root\.serviceActive\)[\s\S]+setupHandoffTimer\.restart\(\)/)
+  assert.match(serviceSource, /root\.setupHandoffCheckAttempts >= root\.setupHandoffMaxChecks[\s\S]+root\.setupErrorCode = "service-start-failed"/)
+  assert.doesNotMatch(serviceSource, /if \(exitCode === 0\) \{\n        root\.refresh\(\)\n      \} else \{\n        root\.setupErrorCode = "service-start-failed"/)
 })
 
 test("manifest declares all entry points and source-only kinds", () => {

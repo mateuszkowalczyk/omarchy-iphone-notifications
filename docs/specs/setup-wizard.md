@@ -82,8 +82,10 @@ removal are outside this capability.
   dashboard in a safe state without claiming success.
 - Unexpected setup exit, malformed JSONL, rejected pairing, timeout, and
   recoverable checks expose `Retry` and `Cancel` without raw diagnostics.
-- A successful setup is not reported until the shared service observes a fresh,
-  non-stale `ready` status.
+- The wizard may show “All set!” after the user confirms notification
+  permission, but starts the service only after daemon setup completes
+  successfully. Only the operational dashboard reports ready, after observing
+  a fresh, non-stale `ready` status.
 
 ## Focus and privacy
 

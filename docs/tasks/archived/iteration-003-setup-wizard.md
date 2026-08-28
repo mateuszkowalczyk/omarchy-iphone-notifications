@@ -1,6 +1,6 @@
 # Iteration 003 — Setup wizard
 
-**Status:** Planned
+**Status:** Completed
 
 ## Sources
 
@@ -50,7 +50,9 @@ re-pairing, teardown, removal, and package removal remain out of scope.
 
 - [x] Implement keyboard focus movement, activation, cancellation, and focus restoration for every wizard step.
 - [x] Add tests for wizard state transitions, fixed commands, JSONL handling, cancellation cleanup, safe error mapping, and omission of notification content.
-- [ ] Run manual QA for missing daemon, dependency completion, doctor failure, pairing confirmation, rejection, cancellation, retry, successful service handoff, and shell reload behavior.
+- [x] Fix setup getting stuck on “Checking your setup” when the dashboard already knows the daemon is missing.
+- [x] Fix the false setup-failure message shown after the daemon setup and service handoff have actually succeeded.
+- [x] Run manual QA for missing daemon, dependency completion, doctor failure, pairing confirmation, rejection, cancellation, retry, successful service handoff, and shell reload behavior.
 
 ## Dependencies and test preconditions
 
