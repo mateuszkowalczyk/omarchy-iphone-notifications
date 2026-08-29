@@ -322,7 +322,7 @@ test("bar and panel use shell service injection and panel routing", () => {
   assert.match(panelSource, /horizontalAlignment: Text\.AlignRight/)
   assert.doesNotMatch(panelSource, /CONNECTION|NOTIFICATIONS|LAST NOTIFICATION/)
   assert.doesNotMatch(panelSource, /Color\.outline/)
-  assert.match(panelSource, /onCloseRequested: root\.pairingResetVisible \? root\.closePairingReset\(\)/)
+  assert.match(panelSource, /onCloseRequested: root\.removalVisible \? root\.closeRemoval\(\)[\s\S]+root\.pairingResetVisible \? root\.closePairingReset\(\)/)
   assert.match(panelSource, /setupVisible/)
   assert.match(panelSource, /Start setup/)
   assert.match(panelSource, /Quickshell\.execDetached\(Commands\.INSTALL_TERMINAL_ARGV\)/)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-08-29 — Iteration 005
+
+Iteration: `docs/tasks/archived/iteration-005-integration-removal.md`
+
+- Added a deliberately secondary integration-removal flow with confirmed iPhone unpairing, daemon-owned cleanup, and verified final state.
+- Added optional visible-terminal service package removal, iPhone-side cleanup guidance, keyboard-complete UI, and privacy-safe status handling.
+
 ## 2026-08-28 — Iteration 004
 
 Iteration: `docs/tasks/archived/iteration-004-pairing-reset.md`

@@ -99,7 +99,7 @@ standard unconfigured state without a second confirmation screen.
 Do not offer this destructive reset for routine disconnection, reconnection,
 authorization, or other transient waiting states.
 
-Remove integration requires confirmation, stops/disables the service, runs daemon teardown, removes audio suppression, restarts WirePlumber when needed, and offers keep-pairing by default or forget-pairing. A separate visible-terminal action may remove the AUR package. Warn that directly deleting the plugin cannot execute cleanup and may leave service, package, configuration, and audio rule behind.
+Remove integration requires confirmation, stops/disables the service, runs daemon teardown with Linux-side pairing removal, removes audio suppression, and restarts WirePlumber when needed. It offers `Remove device`, which keeps the daemon package, and `Remove device & service`, which opens visible-terminal package removal after verified cleanup. Remind the user to forget `omarchy` in iPhone Bluetooth settings. Warn that directly deleting the plugin cannot execute cleanup and may leave service, package, configuration, and audio rule behind.
 
 ## Acceptance criteria
 

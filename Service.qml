@@ -6,6 +6,7 @@ import "lib/Contract.js" as Contract
 import "lib/Commands.js" as Commands
 import "lib/Setup.js" as Setup
 import "lib/PairingReset.js" as PairingReset
+import "lib/IntegrationRemoval.js" as IntegrationRemoval
 
 Item {
   id: root
@@ -59,16 +60,29 @@ Item {
   property int pairingResetCheckAttempts: 0
   readonly property int pairingResetMaxChecks: 5
   readonly property bool pairingResetAvailable: PairingReset.eligible(root)
-    && !root.setupActive && !root.serviceChanging && !root.pairingResetActive
+    && !root.setupActive && !root.serviceChanging && !root.pairingResetActive && !root.removalActive
   readonly property bool pairingResetBusy: root.pairingResetActive
     && (root.pairingResetStep === "cleaning" || root.pairingResetStep === "verifying")
   readonly property string pairingResetTitle: PairingReset.stepTitle(root.pairingResetStep)
   readonly property string pairingResetMessage: PairingReset.stepMessage(root.pairingResetStep, root.pairingResetErrorCode)
+  property bool removalActive: false
+  property string removalStep: "idle"
+  property bool removalRemovePackage: false
+  property string removalErrorCode: ""
+  property int removalCheckAttempts: 0
+  readonly property int removalMaxChecks: 5
+  readonly property bool removalAvailable: IntegrationRemoval.eligible(root)
+    && !root.setupActive && !root.serviceChanging && !root.pairingResetActive && !root.removalActive
+  readonly property bool removalBusy: root.removalActive
+    && (root.removalStep === "cleaning" || root.removalStep === "verifying")
+  readonly property string removalTitle: IntegrationRemoval.stepTitle(root.removalStep)
+  readonly property string removalMessage: IntegrationRemoval.stepMessage(
+    root.removalStep, root.removalErrorCode, root.removalRemovePackage)
   property int powerAttempt: 0
   property double lastPowerCommandMs: 0
   readonly property int nextPowerRetryMs: Commands.backoffDelay(root.powerAttempt)
   readonly property bool serviceToggleAvailable: root.daemonAvailable && root.apiCompatible
-    && !root.setupActive && !root.pairingResetActive
+    && !root.setupActive && !root.pairingResetActive && !root.removalActive
   readonly property bool serviceToggleChecked: root.serviceChanging ? root.serviceDesiredActive : root.serviceActive
 
   readonly property string uiState: Contract.uiStateFor(status, daemonAvailable, apiCompatible, serviceActive, commandError)
@@ -110,7 +124,7 @@ Item {
   }
 
   function beginSetup() {
-    if (root.setupActive || root.serviceChanging || root.pairingResetActive) return false
+    if (root.setupActive || root.serviceChanging || root.pairingResetActive || root.removalActive) return false
     root.setupActive = true
     root.setupStep = "checking"
     root.setupErrorCode = ""
@@ -368,6 +382,99 @@ Item {
     return true
   }
 
+  function beginRemoval() {
+    if (!root.removalAvailable) return false
+    root.removalActive = true
+    root.removalStep = "confirm"
+    root.removalRemovePackage = false
+    root.removalErrorCode = ""
+    root.removalCheckAttempts = 0
+    return true
+  }
+
+  function confirmRemoval(removePackage) {
+    if (!root.removalActive || root.removalStep !== "confirm" || removalProcess.running)
+      return false
+    root.removalRemovePackage = removePackage === true
+    root.removalStep = "cleaning"
+    root.removalErrorCode = ""
+    root.removalCheckAttempts = 0
+    removalProcess.running = true
+    return true
+  }
+
+  function cancelRemoval() {
+    if (!root.removalActive || root.removalStep !== "confirm") return false
+    root.resetRemovalState()
+    return true
+  }
+
+  function retryRemoval() {
+    if (!root.removalActive || root.removalStep !== "error" || removalProcess.running)
+      return false
+    root.removalStep = "cleaning"
+    root.removalErrorCode = ""
+    root.removalCheckAttempts = 0
+    removalProcess.running = true
+    return true
+  }
+
+  function backFromRemoval() {
+    if (!root.removalActive || root.removalStep !== "error") return false
+    root.resetRemovalState()
+    root.refresh()
+    return true
+  }
+
+  function finishRemoval() {
+    if (!root.removalActive || root.removalStep !== "complete") return false
+    root.resetRemovalState()
+    root.refresh()
+    return true
+  }
+
+  function resetRemovalState() {
+    removalTimer.stop()
+    root.removalActive = false
+    root.removalStep = "idle"
+    root.removalRemovePackage = false
+    root.removalErrorCode = ""
+    root.removalCheckAttempts = 0
+  }
+
+  function handleRemovalExit(exitCode) {
+    if (!root.removalActive) return
+    if (exitCode !== 0) {
+      root.removalStep = "error"
+      root.removalErrorCode = "teardown-failed"
+      return
+    }
+    root.removalStep = "verifying"
+    root.removalCheckAttempts = 0
+    root.refresh()
+  }
+
+  function reconcileRemoval() {
+    if (!root.removalActive || root.removalStep !== "verifying") return
+    var result = IntegrationRemoval.verificationResult(
+      root.status, root.serviceState, root.serviceEnabledState, root.commandError)
+    if (result === "success") {
+      removalTimer.stop()
+      root.removalStep = "complete"
+      root.removalErrorCode = ""
+      root.removalCheckAttempts = 0
+      if (root.removalRemovePackage) Quickshell.execDetached(Commands.REMOVE_TERMINAL_ARGV)
+      return
+    }
+    root.removalCheckAttempts += 1
+    if (result === "invalid" || root.removalCheckAttempts >= root.removalMaxChecks) {
+      root.removalStep = "error"
+      root.removalErrorCode = "removal-verification-failed"
+      return
+    }
+    removalTimer.restart()
+  }
+
   function retryPairingReset() {
     if (!root.pairingResetActive || root.pairingResetStep !== "error"
       || pairingResetProcess.running) return false
@@ -423,7 +530,8 @@ Item {
   }
 
   property string _versionOutput: ""
-  property string _statusOutput: ""
+  property var _statusCandidate: null
+  property int _statusLineCount: 0
   property bool _statusDone: false
   property bool _serviceDone: false
   property bool _serviceEnabledDone: false
@@ -445,7 +553,8 @@ Item {
     root._statusDone = false
     root._serviceDone = false
     root._serviceEnabledDone = false
-    root._statusOutput = ""
+    root._statusCandidate = null
+    root._statusLineCount = 0
     statusProcess.running = true
     serviceProcess.running = true
     serviceEnabledProcess.running = true
@@ -464,6 +573,7 @@ Item {
     }
     root.reconcileSetupHandoff()
     root.reconcilePairingReset()
+    root.reconcileRemoval()
     root.startPendingRefresh()
   }
 
@@ -507,14 +617,29 @@ Item {
       root.status = null
       return
     }
-    try {
-      root.status = Contract.parseStatus(root._statusOutput)
-      root.commandError = ""
-      root.diagnosticCode = ""
-    } catch (error) {
+    if (root._statusLineCount !== 1 || !root._statusCandidate) {
       root.commandError = "invalid-status-output"
       root.diagnosticCode = "invalid-status-output"
       root.status = null
+      return
+    }
+    root.status = root._statusCandidate
+    root.commandError = ""
+    root.diagnosticCode = ""
+  }
+
+  function handleStatusLine(line) {
+    var value = String(line || "").trim()
+    if (value === "") return
+    root._statusLineCount += 1
+    if (root._statusLineCount !== 1) {
+      root._statusCandidate = null
+      return
+    }
+    try {
+      root._statusCandidate = Contract.parseStatus(value)
+    } catch (error) {
+      root._statusCandidate = null
     }
   }
 
@@ -532,6 +657,10 @@ Item {
           root.pairingResetStep = "error"
           root.pairingResetErrorCode = "reset-verification-failed"
         }
+        if (root.removalActive && root.removalStep === "verifying") {
+          root.removalStep = "error"
+          root.removalErrorCode = "removal-verification-failed"
+        }
         root.startPendingRefresh()
       }
     }
@@ -540,10 +669,9 @@ Item {
   Process {
     id: statusProcess
     command: Commands.daemon("status")
-    stdout: StdioCollector { id: statusStdout; waitForEnd: true; onStreamFinished: root._statusOutput = text }
+    stdout: SplitParser { onRead: function(line) { root.handleStatusLine(line) } }
     stderr: StdioCollector { id: statusStderr; waitForEnd: true }
     onExited: function(exitCode) {
-      root._statusOutput = String(statusStdout.text || root._statusOutput || "")
       root.parseStatusResult(exitCode)
       root._statusDone = true
       root.finishDataRefresh()
@@ -592,6 +720,13 @@ Item {
     command: Commands.daemon("teardown", { forgetDevice: true })
     stderr: StdioCollector { waitForEnd: true }
     onExited: function(exitCode) { root.handlePairingResetExit(exitCode) }
+  }
+
+  Process {
+    id: removalProcess
+    command: Commands.daemon("teardown", { forgetDevice: true })
+    stderr: StdioCollector { waitForEnd: true }
+    onExited: function(exitCode) { root.handleRemovalExit(exitCode) }
   }
 
   Process {
@@ -682,6 +817,13 @@ Item {
 
   Timer {
     id: pairingResetTimer
+    interval: 1000
+    repeat: false
+    onTriggered: root.refresh()
+  }
+
+  Timer {
+    id: removalTimer
     interval: 1000
     repeat: false
     onTriggered: root.refresh()

@@ -69,7 +69,7 @@ The plugin does not generate the rule itself. It asks the daemon to apply/remove
 
 - Disable bridge stops/disables the user service but retains package, pairing, and configuration for later re-enable.
 - Set up again is offered only when daemon status confirms the configured bond is missing. Activating it immediately runs `ancs-bridge teardown --forget-device`, verifies the bridge is unconfigured and inactive, and returns to the standard setup-required dashboard without starting setup automatically; there is no second confirmation screen.
-- Remove integration stops/disables service, runs `ancs-bridge teardown`, removes/reverts audio suppression, then optionally forgets the phone.
+- Remove integration stops/disables service, runs `ancs-bridge teardown --forget-device`, removes/reverts audio suppression, and reminds the user to forget `omarchy` on the iPhone. `Remove device` keeps the daemon package; `Remove device & service` opens visible-terminal package removal after verified cleanup.
 - Package removal is a separate visible-terminal action.
 - Documentation warns that direct plugin deletion cannot run cleanup.
 

@@ -19,7 +19,7 @@
 - Exact fixed argv for AUR installation, Bluetooth power, systemd operations, daemon setup/status/teardown, and package removal.
 - No repeated panel auto-open, package/status polling storm, Bluetooth-power loop, or connection-recovery loop.
 - Pairing reset eligibility, direct fixed teardown-with-forget activation, failure handling, and verified return to the unconfigured state.
-- Removal with keep-pairing/default and forget-pairing options.
+- Removal with device-only and device-plus-service options, both forgetting the Linux-side pairing, with package removal launched only after verified cleanup.
 - Visual QA of welcome, dependency, doctor, pairing, success, waiting, error, dashboard, and removal states.
 - Keyboard navigation, focus restoration, and Omarchy theme integration.
 
@@ -56,7 +56,7 @@ Run on Omarchy 4, Quickshell 0.3, BlueZ 5.87, the detected Intel controller, a r
 - No notification content in journal, status, plugin state, setup UI, or diagnostics.
 - Configured iPhone absent as a PipeWire audio device while ANCS remains `ready`.
 - AirPods playback and microphone working before, during, and after setup/reconnection.
-- Complete removal retaining pairing and complete removal forgetting pairing.
+- Device removal and device-plus-service removal, both forgetting the Linux-side pairing.
 - Service stopped/disabled, audio rule removed, and WirePlumber healthy after cleanup.
 
 Routine reconnect passes when the next notification is forwarded after returning to `ready`, without desktop intervention or repeated iPhone Settings interaction.

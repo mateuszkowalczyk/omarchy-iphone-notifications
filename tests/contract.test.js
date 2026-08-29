@@ -41,6 +41,16 @@ test("rejects unknown states, invalid addresses, timestamps, and required fields
   assert.throws(() => Contract.parseStatus(JSON.stringify(raw)))
 })
 
+test("drops unknown status fields before retaining service state", () => {
+  const raw = JSON.parse(fixture("status-ready-live.json"))
+  raw.notificationTitle = "PAYLOAD_CANARY"
+  raw.notificationBody = "PAYLOAD_CANARY"
+  raw.payload = "PAYLOAD_CANARY"
+
+  const parsed = Contract.parseStatus(JSON.stringify(raw))
+  assert.doesNotMatch(JSON.stringify(parsed), /PAYLOAD_CANARY|notificationTitle|notificationBody|payload/)
+})
+
 test("parses complete doctor and setup JSONL fixtures", () => {
   assert.equal(Contract.parseDoctor(fixture("doctor-pass.json")).checks.length, 7)
   assert.equal(Contract.parseSetupLines(fixture("setup-events.jsonl")).length, 5)
@@ -52,6 +62,7 @@ test("fixed process commands never interpolate daemon output", () => {
   assert.deepEqual(Commands.daemon("version"), ["ancs-bridge", "version"])
   assert.deepEqual(Commands.daemon("status"), ["ancs-bridge", "status"])
   assert.deepEqual(Commands.daemon("setup", { repair: true }), ["ancs-bridge", "setup", "--repair"])
+  assert.deepEqual(Commands.daemon("teardown"), ["ancs-bridge", "teardown"])
   assert.deepEqual(Commands.daemon("teardown", { forgetDevice: true }), ["ancs-bridge", "teardown", "--forget-device"])
   assert.deepEqual(Commands.systemd("is-active"), ["systemctl", "--user", "is-active", "ancs-bridge.service"])
   assert.deepEqual(Commands.systemd("start"), ["systemctl", "--user", "start", "ancs-bridge.service"])
@@ -63,6 +74,7 @@ test("fixed process commands never interpolate daemon output", () => {
   assert.equal(Commands.setupResponse("confirm", "opaque-id", true), '{"v":1,"command":"confirm","requestId":"opaque-id","accept":true}\n')
   assert.deepEqual(Commands.bluetoothPowerOn(), ["omarchy", "bluetooth", "power", "on"])
   assert.deepEqual(Commands.INSTALL_TERMINAL_ARGV, ["omarchy", "launch", "terminal", "omarchy", "pkg", "aur", "add", "ancs-bridge"])
+  assert.deepEqual(Commands.REMOVE_TERMINAL_ARGV, ["omarchy", "launch", "terminal", "omarchy", "pkg", "drop", "ancs-bridge"])
   assert.deepEqual([0, 1, 2, 99].map(Commands.backoffDelay), [1000, 2000, 5000, 30000])
 })
 
@@ -104,11 +116,20 @@ test("queues refresh requests that arrive during an active refresh", () => {
   assert.match(serviceSource, /Qt\.callLater\(root\.refresh\)/)
 })
 
+test("parses status output without retaining raw JSON in QML state", () => {
+  const serviceSource = fs.readFileSync(path.join(__dirname, "..", "Service.qml"), "utf8")
+
+  assert.doesNotMatch(serviceSource, /_statusOutput|statusStdout/)
+  assert.match(serviceSource, /stdout: SplitParser \{ onRead: function\(line\) \{ root\.handleStatusLine\(line\) \} \}/)
+  assert.match(serviceSource, /root\._statusCandidate = Contract\.parseStatus\(value\)/)
+  assert.match(serviceSource, /root\._statusLineCount !== 1/)
+})
+
 test("keeps setup and production service control mutually exclusive", () => {
   const serviceSource = fs.readFileSync(path.join(__dirname, "..", "Service.qml"), "utf8")
 
   assert.match(serviceSource, /serviceToggleAvailable: root\.daemonAvailable && root\.apiCompatible[\s\S]+!root\.setupActive && !root\.pairingResetActive/)
-  assert.match(serviceSource, /function beginSetup\(\) \{\n    if \(root\.setupActive \|\| root\.serviceChanging \|\| root\.pairingResetActive\) return false/)
+  assert.match(serviceSource, /function beginSetup\(\) \{\n    if \(root\.setupActive \|\| root\.serviceChanging \|\| root\.pairingResetActive \|\| root\.removalActive\) return false/)
   assert.match(serviceSource, /command: Commands\.daemon\("setup"\)/)
   assert.match(serviceSource, /stdinEnabled: true/)
   assert.match(serviceSource, /Commands\.setupResponse\("cancel"\)/)

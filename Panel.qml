@@ -16,11 +16,13 @@ Panel {
   property var service: null
   property Item anchorItem: null
   property Item focusRestoreItem: null
-  property bool toggleFocused: false
+  property int dashboardActionIndex: 0
   property bool setupMode: false
   property int setupActionIndex: 0
   property bool pairingResetMode: false
   property int pairingResetActionIndex: 0
+  property bool removalMode: false
+  property int removalActionIndex: 0
 
   readonly property var effectiveBar: root.bar || (root.shell && root.shell.bar ? root.shell.bar : null)
   readonly property var resolvedBarWidget: root.effectiveBar && typeof root.effectiveBar.findPanelWidget === "function"
@@ -43,7 +45,24 @@ Panel {
     ? root.bridgeService.pairingResetStep : "idle"
   readonly property bool pairingResetVisible: root.pairingResetMode && !!root.bridgeService
     && root.bridgeService.pairingResetActive
+  readonly property string removalStep: root.bridgeService && root.bridgeService.removalActive
+    ? root.bridgeService.removalStep : "idle"
+  readonly property bool removalVisible: root.removalMode && !!root.bridgeService
+    && root.bridgeService.removalActive
   readonly property bool setupEntryAvailable: ["SETUP REQUIRED", "INSTALL REQUIRED", "UPGRADE REQUIRED"].indexOf(root.compact.status) !== -1
+  readonly property var dashboardActions: {
+    var actions = []
+    if (root.setupEntryAvailable) actions.push("setup")
+    else if (root.bridgeService && root.bridgeService.pairingResetAvailable) actions.push("pairingReset")
+    else actions.push("refresh")
+    if (root.bridgeService && root.bridgeService.serviceToggleAvailable) actions.push("service")
+    if (root.bridgeService && root.bridgeService.removalAvailable) actions.push("removal")
+    return actions
+  }
+  readonly property string dashboardAction: root.dashboardActions.length > 0
+    ? root.dashboardActions[Math.min(root.dashboardActionIndex, root.dashboardActions.length - 1)] : "refresh"
+  readonly property int removalConfirmationWidth: Math.ceil(
+    removalActions.implicitWidth + panel.padding * 2 + Style.space(4))
 
   function refreshService() {
     if (root.bridgeService && root.bridgeService.refresh) root.bridgeService.refresh()
@@ -70,6 +89,60 @@ Panel {
       root.pairingResetActionIndex = 0
       Qt.callLater(function() { keyCatcher.forceActiveFocus() })
     }
+  }
+
+  function startRemoval() {
+    if (!root.bridgeService || !root.bridgeService.beginRemoval) return
+    if (root.bridgeService.beginRemoval()) {
+      root.removalMode = true
+      root.removalActionIndex = 0
+      Qt.callLater(function() { keyCatcher.forceActiveFocus() })
+    }
+  }
+
+  function activateRemovalAction() {
+    var removal = root.bridgeService
+    if (!removal) return
+    if (root.removalStep === "confirm") {
+      if (root.removalActionIndex === 0) removal.confirmRemoval(false)
+      else if (root.removalActionIndex === 1) removal.confirmRemoval(true)
+      else root.cancelRemoval()
+    } else if (root.removalStep === "error") {
+      if (root.removalActionIndex === 0) removal.retryRemoval()
+      else root.closeRemoval()
+    } else if (root.removalStep === "complete") {
+      if (removal.finishRemoval()) root.removalMode = false
+    }
+  }
+
+  function closeRemoval() {
+    if (!root.bridgeService) return
+    if (root.bridgeService.removalBusy) {
+      root.close()
+      return
+    }
+    var closed = false
+    if (root.removalStep === "confirm") closed = root.bridgeService.cancelRemoval()
+    else if (root.removalStep === "error") closed = root.bridgeService.backFromRemoval()
+    else if (root.removalStep === "complete") closed = root.bridgeService.finishRemoval()
+    if (closed) {
+      root.removalMode = false
+      root.removalActionIndex = 0
+    }
+  }
+
+  function moveRemovalAction(delta) {
+    if (root.removalActionCount <= 0) return
+    root.removalActionIndex = Math.max(0, Math.min(
+      root.removalActionCount - 1, root.removalActionIndex + delta))
+  }
+
+  readonly property int removalActionCount: {
+    if (!root.removalVisible) return 0
+    if (root.removalStep === "confirm") return 3
+    if (root.removalStep === "error") return 2
+    if (root.removalStep === "complete") return 1
+    return 0
   }
 
   function activatePairingResetAction() {
@@ -153,6 +226,24 @@ Panel {
     return 1
   }
 
+  function selectDashboardAction(action) {
+    var index = root.dashboardActions.indexOf(action)
+    if (index >= 0) root.dashboardActionIndex = index
+  }
+
+  function moveDashboardAction(delta) {
+    root.dashboardActionIndex = Math.max(0, Math.min(
+      root.dashboardActions.length - 1, root.dashboardActionIndex + delta))
+  }
+
+  function activateDashboardAction() {
+    if (root.dashboardAction === "setup") root.startSetup()
+    else if (root.dashboardAction === "pairingReset") root.startPairingReset()
+    else if (root.dashboardAction === "service") root.toggleService()
+    else if (root.dashboardAction === "removal") root.startRemoval()
+    else root.refreshService()
+  }
+
   function captureFocusRestoreItem() {
     var activeWindow = Qt.application.activeWindow
     var activeItem = activeWindow && activeWindow.activeFocusItem
@@ -162,9 +253,10 @@ Panel {
 
   onOpenedChanged: {
     if (root.opened) {
-      root.toggleFocused = false
+      root.dashboardActionIndex = 0
       if (root.bridgeService && root.bridgeService.setupActive) root.setupMode = true
       if (root.bridgeService && root.bridgeService.pairingResetActive) root.pairingResetMode = true
+      if (root.bridgeService && root.bridgeService.removalActive) root.removalMode = true
       root.captureFocusRestoreItem()
       Qt.callLater(function() { keyCatcher.forceActiveFocus() })
       root.refreshService()
@@ -187,14 +279,16 @@ Panel {
       : (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     centerOnBar: !root.resolvedAnchorItem
     focusTarget: keyCatcher
-    contentWidth: panel.fittedContentWidth(Style.space(380))
+    contentWidth: panel.fittedContentWidth(root.removalVisible && root.removalStep === "confirm"
+      ? root.removalConfirmationWidth : Style.space(380))
     contentHeight: panel.fittedContentHeight(root.setupVisible ? setupColumn.implicitHeight
-      : (root.pairingResetVisible ? pairingResetColumn.implicitHeight : column.implicitHeight))
+      : (root.pairingResetVisible ? pairingResetColumn.implicitHeight
+        : (root.removalVisible ? removalColumn.implicitHeight : column.implicitHeight)))
 
     Column {
       id: column
       anchors.fill: parent
-      visible: !root.setupVisible && !root.pairingResetVisible
+      visible: !root.setupVisible && !root.pairingResetVisible && !root.removalVisible
       spacing: Style.space(12)
 
       Item {
@@ -263,10 +357,10 @@ Panel {
           checked: root.bridgeService && root.bridgeService.serviceToggleChecked
           busy: root.bridgeService && root.bridgeService.serviceChanging
           enabled: !!(root.bridgeService && root.bridgeService.serviceToggleAvailable)
-          hasCursor: root.toggleFocused
+          hasCursor: root.dashboardAction === "service"
           foreground: root.contentForeground
           accent: Color.accent
-          onHovered: function(hovered) { if (hovered) root.toggleFocused = true }
+          onHovered: function(hovered) { if (hovered) root.selectDashboardAction("service") }
           onToggled: root.toggleService()
 
           PanelToolTip {
@@ -288,8 +382,8 @@ Panel {
           text: "Start setup"
           foreground: root.contentForeground
           fontFamily: Style.font.family
-          hasCursor: root.setupActionIndex === 0
-          onHovered: function(hovered) { if (hovered) root.setupActionIndex = 0 }
+          hasCursor: root.dashboardAction === "setup"
+          onHovered: function(hovered) { if (hovered) root.selectDashboardAction("setup") }
           onClicked: root.startSetup()
         }
       }
@@ -313,28 +407,30 @@ Panel {
           text: "Set up again"
           foreground: root.contentForeground
           fontFamily: Style.font.family
-          hasCursor: !root.toggleFocused
-          onHovered: function(hovered) { if (hovered) root.toggleFocused = false }
+          hasCursor: root.dashboardAction === "pairingReset"
+          onHovered: function(hovered) { if (hovered) root.selectDashboardAction("pairingReset") }
           onClicked: root.startPairingReset()
         }
       }
 
       PanelSeparator {
         visible: root.compact.showConnectedDevice
+          || !!(root.bridgeService && root.bridgeService.removalAvailable)
         width: parent.width
         foreground: root.contentForeground
       }
 
       Item {
         visible: root.compact.showConnectedDevice
+          || !!(root.bridgeService && root.bridgeService.removalAvailable)
         width: parent.width
-        implicitHeight: Math.max(deviceLabel.implicitHeight, deviceValue.implicitHeight)
+        implicitHeight: Math.max(deviceLabel.implicitHeight, deviceValue.implicitHeight, removalButton.implicitHeight)
 
         Text {
           id: deviceLabel
           anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
-          text: "Connected Device"
+          text: root.compact.showConnectedDevice ? "Connected Device" : "Configured Device"
           color: root.contentForeground
           opacity: 0.6
           font.family: Style.font.family
@@ -343,15 +439,40 @@ Panel {
 
         Text {
           id: deviceValue
-          anchors.right: parent.right
+          anchors.right: removalButton.visible ? removalButton.left : parent.right
+          anchors.rightMargin: removalButton.visible ? Style.space(8) : 0
           anchors.verticalCenter: parent.verticalCenter
-          width: Math.max(0, parent.width - deviceLabel.width - Style.space(12))
+          width: Math.max(0, parent.width - deviceLabel.width - Style.space(12)
+            - (removalButton.visible ? removalButton.width + Style.space(8) : 0))
           text: root.compact.phone
           color: root.contentForeground
           font.family: Style.font.family
           font.pixelSize: Style.font.bodySmall
           horizontalAlignment: Text.AlignRight
           elide: Text.ElideRight
+        }
+
+        Button {
+          id: removalButton
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          visible: !!(root.bridgeService && root.bridgeService.removalAvailable)
+          text: "󰆴"
+          foreground: root.secondaryForeground
+          fontFamily: Style.font.family
+          hasCursor: root.dashboardAction === "removal"
+          opacity: hasCursor || removalHover.hovered ? 0.85 : 0.55
+          Accessible.name: "Remove integration"
+          onHovered: function(hovered) { if (hovered) root.selectDashboardAction("removal") }
+          onClicked: root.startRemoval()
+
+          HoverHandler { id: removalHover }
+
+          PanelToolTip {
+            visible: removalHover.hovered
+            text: "Remove integration"
+            fontFamily: Style.font.family
+          }
         }
       }
     }
@@ -582,12 +703,110 @@ Panel {
       }
     }
 
+    Column {
+      id: removalColumn
+      anchors.fill: parent
+      visible: root.removalVisible
+      spacing: Style.space(12)
+
+      Text {
+        width: parent.width
+        text: root.bridgeService ? root.bridgeService.removalTitle : "Remove integration"
+        color: root.contentForeground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.title
+        font.bold: true
+        wrapMode: Text.WordWrap
+      }
+
+      Text {
+        width: parent.width
+        text: root.bridgeService ? root.bridgeService.removalMessage : ""
+        color: root.secondaryForeground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.WordWrap
+      }
+
+      Item { width: parent.width; implicitHeight: Style.space(4) }
+
+      Row {
+        id: removalActions
+        width: parent.width
+        spacing: Style.space(8)
+
+        Button {
+          visible: root.removalStep === "confirm"
+          text: "Remove device"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.removalActionIndex === 0
+          onHovered: function(hovered) { if (hovered) root.removalActionIndex = 0 }
+          onClicked: root.activateRemovalAction()
+        }
+
+        Button {
+          visible: root.removalStep === "confirm"
+          text: "Remove device & service"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.removalActionIndex === 1
+          onHovered: function(hovered) { if (hovered) root.removalActionIndex = 1 }
+          onClicked: root.activateRemovalAction()
+        }
+
+        Button {
+          visible: root.removalStep === "confirm"
+          text: "Cancel"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.removalActionIndex === 2
+          onHovered: function(hovered) { if (hovered) root.removalActionIndex = 2 }
+          onClicked: root.closeRemoval()
+        }
+
+        Button {
+          visible: root.removalStep === "error"
+          text: "Retry"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.removalActionIndex === 0
+          onHovered: function(hovered) { if (hovered) root.removalActionIndex = 0 }
+          onClicked: root.activateRemovalAction()
+        }
+
+        Button {
+          visible: root.removalStep === "error"
+          text: "Back"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.removalActionIndex === 1
+          onHovered: function(hovered) { if (hovered) root.removalActionIndex = 1 }
+          onClicked: root.closeRemoval()
+        }
+
+        Button {
+          visible: root.removalStep === "complete"
+          text: "Done"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.removalActionIndex === 0
+          onHovered: function(hovered) { if (hovered) root.removalActionIndex = 0 }
+          onClicked: root.activateRemovalAction()
+        }
+      }
+    }
+
     PanelKeyCatcher {
       id: keyCatcher
       anchors.fill: parent
       z: 10
 
       onMoveRequested: function(dx, dy) {
+        if (root.removalVisible) {
+          if (dx !== 0) root.moveRemovalAction(dx)
+          return
+        }
         if (root.pairingResetVisible) {
           if (dx !== 0) root.movePairingResetAction(dx)
           return
@@ -596,21 +815,20 @@ Panel {
           if (dx !== 0) root.moveSetupAction(dx)
           return
         }
-        if (dx > 0) root.toggleFocused = true
-        else if (dx < 0) root.toggleFocused = false
+        if (dx !== 0) root.moveDashboardAction(dx)
       }
-      onActivateRequested: root.pairingResetVisible ? root.activatePairingResetAction()
+      onActivateRequested: root.removalVisible ? root.activateRemovalAction()
+        : root.pairingResetVisible ? root.activatePairingResetAction()
         : root.setupVisible ? root.activateSetupAction()
-        : (root.setupEntryAvailable && !root.toggleFocused
-          ? root.startSetup()
-          : (root.bridgeService && root.bridgeService.pairingResetAvailable && !root.toggleFocused
-            ? root.startPairingReset() : (root.toggleFocused ? root.toggleService() : root.refreshService())))
-      onCloseRequested: root.pairingResetVisible ? root.closePairingReset()
+        : root.activateDashboardAction()
+      onCloseRequested: root.removalVisible ? root.closeRemoval()
+        : root.pairingResetVisible ? root.closePairingReset()
         : (root.setupVisible ? root.cancelSetup() : root.close())
       onTabRequested: function(direction) {
-        if (root.pairingResetVisible) root.movePairingResetAction(direction)
+        if (root.removalVisible) root.moveRemovalAction(direction)
+        else if (root.pairingResetVisible) root.movePairingResetAction(direction)
         else if (root.setupVisible) root.moveSetupAction(direction)
-        else root.toggleFocused = direction > 0
+        else root.moveDashboardAction(direction)
       }
     }
   }

@@ -63,6 +63,17 @@ directly.
 Deleting this plugin directory cannot perform daemon cleanup and may leave a
 service, pairing, configuration, or WirePlumber rule behind.
 
+For a configured integration, use the dashboard's small **Remove integration**
+icon in the configured-device row before deleting the plugin. Both removal
+choices delegate service, configuration, audio-policy, WirePlumber, and
+Linux-side pairing cleanup to `ancs-bridge teardown --forget-device`. Also
+forget **“omarchy”** in iPhone **Settings → Bluetooth** afterward.
+
+After cleanup is verified as unconfigured, inactive, and disabled, the
+`Remove device & service` choice opens a visible terminal to remove the
+`ancs-bridge` package. Package removal remains separate from deleting the
+Omarchy plugin itself.
+
 ## Privacy
 
 The plugin retains operational metadata only: states, addresses, timestamps,
