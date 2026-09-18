@@ -8,13 +8,11 @@
   "license": "MIT",
   "kinds": [
     "bar-widget",
-    "panel",
     "service"
   ],
   "keepLoaded": true,
   "entryPoints": {
-    "barWidget": "BarWidget.qml",
-    "panel": "Panel.qml",
+    "barWidget": "Panel.qml",
     "service": "Service.qml"
   },
   "barWidget": {

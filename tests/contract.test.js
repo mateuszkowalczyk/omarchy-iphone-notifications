@@ -188,8 +188,8 @@ test("handles missing dependency and service handoff races without false setup s
 
 test("manifest declares all entry points and source-only kinds", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "manifest.json"), "utf8"))
-  assert.deepEqual(manifest.kinds, ["bar-widget", "panel", "service"])
-  assert.deepEqual(manifest.entryPoints, { barWidget: "BarWidget.qml", panel: "Panel.qml", service: "Service.qml" })
+  assert.deepEqual(manifest.kinds, ["bar-widget", "service"])
+  assert.deepEqual(manifest.entryPoints, { barWidget: "Panel.qml", service: "Service.qml" })
   for (const entryPoint of Object.values(manifest.entryPoints))
     assert.equal(fs.existsSync(path.join(__dirname, "..", entryPoint)), true)
   assert.equal(manifest.id, "mateuszkowalczyk.iphone-notifications")

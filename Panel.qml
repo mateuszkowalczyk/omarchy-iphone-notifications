@@ -10,11 +10,7 @@ Panel {
   id: root
   moduleName: "mateuszkowalczyk.iphone-notifications"
   ipcTarget: "mateuszkowalczyk.iphone-notifications"
-  manageIpc: false
 
-  property var shell: null
-  property var service: null
-  property Item anchorItem: null
   property Item focusRestoreItem: null
   property int dashboardActionIndex: 0
   property bool setupMode: false
@@ -24,18 +20,27 @@ Panel {
   property bool removalMode: false
   property int removalActionIndex: 0
 
-  readonly property var effectiveBar: root.bar || (root.shell && root.shell.bar ? root.shell.bar : null)
-  readonly property var resolvedBarWidget: root.effectiveBar && typeof root.effectiveBar.findPanelWidget === "function"
-    ? root.effectiveBar.findPanelWidget(root.moduleName) : null
-  readonly property var barIdentity: root.resolvedBarWidget || root
-  readonly property Item resolvedAnchorItem: {
-    if (root.anchorItem) return root.anchorItem
-    var widget = root.resolvedBarWidget
-    return widget && widget.panelAnchor ? widget.panelAnchor : null
+  implicitWidth: button.implicitWidth
+  implicitHeight: button.implicitHeight
+
+  BarIconButton {
+    id: button
+    anchors.fill: parent
+    bar: root.bar
+    text: Dashboard.barIcon(root.bridgeService)
+    tooltipText: ""
+    onPressed: {
+      if (root.bar && root.bar.shell && typeof root.bar.shell.toggle === "function")
+        root.bar.shell.toggle(root.moduleName)
+      else
+        root.toggle()
+    }
   }
-  readonly property color contentForeground: root.effectiveBar ? root.effectiveBar.foreground : Color.foreground
+
+  readonly property color contentForeground: root.bar ? root.bar.foreground : Color.foreground
   readonly property color secondaryForeground: Qt.darker(root.contentForeground, 1.4)
-  readonly property var bridgeService: service || (shell && typeof shell.serviceFor === "function" ? shell.serviceFor(moduleName) : null)
+  readonly property var bridgeService: root.bar && root.bar.shell && typeof root.bar.shell.serviceFor === "function"
+    ? root.bar.shell.serviceFor(moduleName) : null
   readonly property var compact: Dashboard.compactModel(root.bridgeService)
   readonly property var dashboard: Dashboard.viewModel(root.bridgeService)
   readonly property string setupStep: root.bridgeService && root.bridgeService.setupActive
@@ -270,14 +275,10 @@ Panel {
 
   KeyboardPanel {
     id: panel
-    anchorItem: root.resolvedAnchorItem || root
-    owner: root.barIdentity
-    bar: root.effectiveBar
+    anchorItem: button
+    owner: root
+    bar: root.bar
     open: root.opened
-    screen: root.resolvedAnchorItem && root.resolvedAnchorItem.QsWindow && root.resolvedAnchorItem.QsWindow.window
-      ? root.resolvedAnchorItem.QsWindow.window.screen
-      : (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
-    centerOnBar: !root.resolvedAnchorItem
     focusTarget: keyCatcher
     contentWidth: panel.fittedContentWidth(root.removalVisible && root.removalStep === "confirm"
       ? root.removalConfirmationWidth : Style.space(380))
