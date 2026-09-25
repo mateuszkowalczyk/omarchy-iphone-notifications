@@ -1,37 +1,28 @@
 ---
 name: pmd-setup
-description: Install Plain Markdown Development in a repository that does not already have it. Use when the user asks to set up, initialize, or install PMD. Creates the documentation structure and safely inserts the PMD instruction block into the user's chosen AGENTS.md, CLAUDE.md, or both. Use pmd-update for an existing installation.
+description: Install or configure Plain Markdown Development. Use when the user asks to set up, initialize, install, or configure PMD. Creates the documentation structure, safely installs instructions, and configures the required agent policy and runtime. Use pmd-update for distribution version updates.
 ---
 
 # Set up PMD
 
-Initialize PMD without replacing the user's existing agent instructions.
+Initialize PMD without replacing existing project content or agent instructions.
 
-## Required templates
+## Resources and preflight
 
 Read:
 
-`references/agents-instructions.md`
+- `references/agents-instructions.md` for the complete marked instruction block
+- `references/inbox.md` for a new inbox
+- `../pmd-coordinate/references/agent-policy.md` for the default policy
 
-`references/inbox.md`
+Confirm the distribution contains `pmd-setup`, `pmd-update`, `pmd-builder`, `pmd-review`, `pmd-coordinate`, and `pmd-complete`, and that each skill frontmatter name matches its directory. If any are missing, report an incomplete distribution instead of synthesizing them.
 
-The first contains the complete PMD instruction block between:
-
-```text
-<!-- PMD:START -->
-<!-- PMD:END -->
-```
+When the project uses OpenCode, read and follow [references/opencode-setup.md](references/opencode-setup.md) while configuring its runtime.
 
 ## Procedure
 
-1. Inspect the repository structure and its existing `AGENTS.md` and `CLAUDE.md`, if present.
-2. Ask whether to install the PMD instructions in `AGENTS.md`, `CLAUDE.md`, or both:
-   - use the question tool when it is available
-   - otherwise ask the user directly
-   - installing in both supports teams whose agents use different instruction-file conventions
-   - one file may instead contain the PMD block and the other may explicitly direct agents to read it
-   - do not modify either instruction file until the user chooses
-   - after the user chooses, inspect both files for PMD markers
+1. Inspect the repository structure and root `AGENTS.md`.
+2. Before editing, stop and ask about an unmatched or duplicate PMD marker in root `AGENTS.md`. Preserve and explain overlapping documentation or requirement directories, and ask before moving or renaming their content.
 3. Create missing directories:
 
 ```text
@@ -41,58 +32,40 @@ docs/tasks/current/
 docs/tasks/archived/
 ```
 
-4. Create missing files:
+4. Create missing `docs/inbox.md` from `references/inbox.md` and missing `docs/changelog.md` containing `# Changelog`.
+5. Install instructions in root `AGENTS.md`, including when other PMD components already exist but that block is missing:
+   - create a missing file with the complete marked block
+   - append the block when a file has neither marker
+   - when both markers exist, preserve the block, report PMD as already installed there, and recommend `pmd-update` for distribution updates
+   - preserve everything outside the markers and never duplicate the block
+6. Configure the required policy and runtime below.
+7. Report created files and directories, the `AGENTS.md` block state, policy/runtime/provider files created or preserved, configuration completeness, and unresolved conflicts.
+8. Recommend restarting the agent or starting a new session, adding a brief product description under `docs/prd/`, and sending `pmd-coordinate`.
 
-```text
-docs/inbox.md
-docs/changelog.md
-```
+Do not create product requirements, specs, task files, or changelog entries unless explicitly asked. Do not add other orchestration directories to the minimal `docs/` structure.
 
-Create `docs/inbox.md` from `references/inbox.md`.
+## Required agent policy
 
-Use this minimal content for `docs/changelog.md`:
+PMD requires `docs/agent-policy.md`:
 
-```markdown
-# Changelog
-```
+1. Read the default policy and inspect any existing project policy.
+2. Summarize decisions reserved for the user and those delegated to Coordinator or Builder. Emphasize that spec changes and task completion always require explicit user approval.
+3. Ask whether to keep the current/default boundaries or revise them. Prefer a structured question with “Keep defaults” recommended; otherwise request concise changes.
+4. Create a missing policy from the default and apply approved adaptations. Preserve an existing policy byte-for-byte when the user keeps it. Never remove mandatory PMD approvals or overwrite a policy merely because setup is rerun.
 
-5. Install the PMD instructions into each selected repository-root instruction file:
+## Required runtime
 
-   - If a selected file does not exist, create it with the complete marked block from `references/agents-instructions.md`.
-   - If a selected file exists and has no PMD markers, append the complete marked block after the existing content.
-   - If both PMD markers already exist, leave the block unchanged, report that PMD is already installed in that file, and recommend `pmd-update` when the user wants to update it.
-   - Preserve all content outside the PMD markers.
-   - Never create a second PMD block in either file.
-   - Never replace the user's entire instruction file.
-   - When only one file is selected, leave the other instruction file unchanged.
+PMD is fully configured only when a usable `.agents/pmd-runtime.md` exists alongside the policy.
 
-6. When only one instruction file is selected and the other contains a complete PMD block:
-   - leave it unchanged
-   - report that its PMD block may be stale or may intentionally support another agent
-   - treat the notice as informational, not as an unresolved conflict
-7. If only one PMD marker exists in any selected file, do not guess how to repair it. Report the malformed block and ask the user before editing that file.
-8. If the repository already has overlapping requirement or documentation directories:
-   - preserve them
-   - explain the overlap
-   - ask before moving or renaming existing content
-9. Report:
-   - directories and files created
-   - which instruction file or files were selected
-   - whether each selected PMD block was inserted or already present
-   - any potentially stale PMD block found in the unselected instruction file
-   - any conflicts requiring user input
-10. After setup finishes without unresolved conflicts, recommend this sequence:
-   1. restart the agent or start a new session so it reloads the selected instruction file
-   2. briefly describe the app requirements in a Markdown file under `docs/prd/`
-   3. use `pmd-plan` to plan the first or next iteration from those requirements
+1. Inspect existing runtime and provider configuration. Detect OpenCode when possible; otherwise ask whether the project uses it.
+2. For OpenCode, follow `references/opencode-setup.md`.
+3. When no usable runtime exists afterward, inspect native delegation mechanisms and propose mappings that actually exist. Ask only for missing or ambiguous choices: Coordinator invocation, separate `simple` and `complex` Builder profiles, one read-only Reviewer invocation, role models when supported, serial execution, and diff isolation. Recommend a medium stable Coordinator, fast economical simple Builder, strong complex Builder, and very strong Reviewer. Never invent a CLI, provider, model, or fallback.
+4. Validate that:
+   - policy and runtime files exist and reflect the user's choices
+   - runtime defines Coordinator, distinct usable Builder profiles for `simple` and `complex`, one Reviewer, and serial execution
+   - every role has an explicit model mapping when the runtime supports per-role models
+   - no existing user configuration was silently overwritten
 
-Do not create product requirements, specs, iterations, tasks, or changelog entries during setup unless explicitly asked.
+If usable mappings remain unavailable, preserve completed policy work, report setup as incomplete, and state what runtime information is missing.
 
-## Idempotency
-
-Running setup repeatedly must be safe:
-
-```text
-first run   → create structure and insert the PMD block in the selected instruction file or files
-later run   → preserve the existing PMD block and recommend pmd-update
-```
+Setup must be idempotent: reruns preserve existing PMD blocks and user-owned policy/runtime unless the user approves a specific change.
