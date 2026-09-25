@@ -53,7 +53,7 @@ test("renders every top-level dashboard state and fixed guidance", () => {
     [service({ daemonAvailable: false, apiCompatible: false, status: null, uiState: "attention" }), "attention", "Install ancs-bridge from a visible terminal before continuing."],
     [service({ apiCompatible: false, status: null, uiState: "attention" }), "attention", "Upgrade ancs-bridge to the supported machine API version."],
     [service({ status: status({ state: "unconfigured", deviceAddress: null, deviceName: null }), uiState: "setup-required" }), "setup-required", "No iPhone is configured. Start setup from the next setup workflow."],
-    [service({ status: status({ state: "waiting-for-phone", connected: false }), uiState: "waiting" }), "waiting", "Waiting for the iPhone to reconnect."],
+    [service({ status: status({ state: "waiting-for-phone", connected: false }), uiState: "waiting" }), "waiting", "The bridge is advertising and waiting for the iPhone.\nIf it stays this way for a while, restart Bluetooth on your iPhone."],
     [service({ status: status({ state: "waiting-for-authorization", connected: true, servicesResolved: true, ancsAvailable: false, subscribed: false }), uiState: "attention" }), "attention", "On the iPhone, enable notifications for this Bluetooth device."],
     [service(), "ready", "The bridge is connected and ready to forward notifications."],
     [service({ status: status({ state: "backoff", reasonCode: "subscribe-failed" }), uiState: "attention" }), "attention", "ANCS subscription is not ready yet. The bridge will retry."],
@@ -66,6 +66,38 @@ test("renders every top-level dashboard state and fixed guidance", () => {
     assert.equal(model.state, expectedState)
     assert.equal(model.guidance, expectedGuidance)
     assert.ok(model.rows.length >= 11)
+  }
+})
+
+test("limits the approved two-line Bluetooth restart advice to iPhone connection waiting states", () => {
+  const guidance = "The bridge is advertising and waiting for the iPhone.\nIf it stays this way for a while, restart Bluetooth on your iPhone."
+  const waitingStates = ["advertising", "waiting-for-phone"]
+
+  for (const state of waitingStates) {
+    const waitingForConnection = service({
+      status: status({ state, connected: false }),
+      uiState: "waiting"
+    })
+    assert.equal(Dashboard.viewModel(waitingForConnection).guidance, guidance)
+    assert.equal(Dashboard.statusTooltip(waitingForConnection), guidance)
+    assert.deepEqual(Dashboard.statusTooltip(waitingForConnection).split("\n"), [
+      "The bridge is advertising and waiting for the iPhone.",
+      "If it stays this way for a while, restart Bluetooth on your iPhone."
+    ])
+  }
+
+  const unchangedStates = {
+    "waiting-for-adapter": "Waiting for the Bluetooth adapter.",
+    "waiting-for-services": "The iPhone is connected; waiting for its services.",
+    "backoff": "The bridge is recovering and will retry automatically."
+  }
+  for (const [state, unchangedGuidance] of Object.entries(unchangedStates)) {
+    const otherWaiting = service({
+      status: status({ state, connected: false }),
+      uiState: "waiting"
+    })
+    assert.equal(Dashboard.statusTooltip(otherWaiting), unchangedGuidance)
+    assert.equal(Dashboard.viewModel(otherWaiting).guidance, unchangedGuidance)
   }
 })
 

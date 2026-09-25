@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-09-25 — Task 006
+
+Task: `docs/tasks/archived/task-006-waiting-bluetooth-guidance.md`
+
+- Added concise, two-line iPhone Bluetooth restart guidance while the bridge waits for connection.
+
 ## 2026-08-29 — Iteration 005
 
 Iteration: `docs/tasks/archived/iteration-005-integration-removal.md`
