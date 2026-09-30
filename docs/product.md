@@ -1,0 +1,220 @@
+# Product & Design
+
+## Users and goals
+
+Omarchy users with one physical iPhone should be able to install, pair, observe,
+recover, stop/start, and remove read-only iPhone notification forwarding through
+a compact, non-technical desktop experience.
+
+The source-only plugin owns the Omarchy UI and Bluetooth always-on policy.
+The installed [`ancs-bridge`](https://github.com/mateuszkowalczyk/ancs-bridge)
+daemon owns ANCS and delivers notifications through the standard Linux
+notification system. The plugin never handles notification content.
+
+Current behavior covers the operational dashboard, explicit first-run wizard,
+missing-pairing reset, and confirmed integration removal. Complete marketplace,
+privacy/security release validation, and broader hardware acceptance remain
+release obligations, not completed claims.
+
+## Scope and compatibility
+
+- One configured iPhone; read-only notification forwarding.
+- An Omarchy bar widget, anchored panel, and shared service.
+- QML/JavaScript source only, with MIT license metadata; no bundled daemon,
+  executable, native library, binary archive, or install hook.
+- Initial compatibility target: Omarchy 4, Quickshell 0.3, BlueZ 5.87, the tested
+  Intel Bluetooth controller, and a physical iPhone. Other adapters remain
+  experimental until they pass the same complete hardware matrix.
+- Daemon machine API v1, pinned to reviewed daemon commit `c4544e0` (package
+  version `0.1.0`) until a tagged release is deliberately adopted.
+- No notification actions, replies, history, filters, multiple phones, media
+  control, Apple Media Service, MAP/SMS, or non-Omarchy frontends.
+
+## Operational dashboard
+
+The bar icon uses the active theme's foreground and Nerd Font cellphone glyphs:
+
+| Condition | Icon | Compact status |
+| --- | --- | --- |
+| Ready | `cellphone` | `READY` |
+| Waiting or starting | `cellphone_off` | `WAITING` |
+| Unconfigured | `cellphone_cog` | `SETUP REQUIRED` |
+| Stopped service | `cellphone_off` | `STOPPED` |
+| Bluetooth off, error, stale status, missing/incompatible daemon | `cellphone_information` | Attention or a specific install/upgrade/authorization requirement |
+
+Clicking toggles/summons the anchored panel through Omarchy. The bar has no
+tooltip and uses the native accent underline while the panel is open. No state
+change automatically opens the panel or starts setup.
+
+The compact panel contains the current icon, `iPhone Notifications` title, short
+status, and service toggle. Hovering the tightly sized status text shows fixed,
+user-oriented guidance near that target, without an `iPhone notifications`
+prefix. Raw JSON, stderr, daemon codes, command lines, logs, timestamps, and
+verbose connection/subscription fields are not dashboard content.
+
+When ready, the separated metadata row shows `Connected Device` and the
+right-aligned phone name. A safely removable configured phone can also appear
+while not ready as `Configured Device`, keeping the secondary removal control
+available. Otherwise the row and its separator are hidden.
+
+The service toggle starts/stops only the current `ancs-bridge.service` user
+process; it does not change whether the unit is enabled. A stopped integration
+retains its package, pairing, configuration, and audio policy, and remains
+recognizable after shell reload. The toggle is unavailable for a
+missing/incompatible daemon or conflicting operation. In-flight operations are
+busy; failures give fixed guidance and restore the previous desired state.
+Starting remains waiting until the service is active and daemon status is fresh.
+
+For `advertising` and `waiting-for-phone`, waiting guidance is exactly two lines:
+
+```text
+The bridge is advertising and waiting for the iPhone.
+If it stays this way for a while, restart Bluetooth on your iPhone.
+```
+
+This copy does not apply to other waiting, authorization, or error conditions.
+
+## First-run setup
+
+Setup is an explicit action from the existing dashboard (including install or
+upgrade required states), not a separate window or automatic onboarding popup.
+The wizard replaces dashboard content with one short step at a time.
+
+1. **Setup checks:** check daemon presence/API, Bluetooth, and system readiness
+   behind one `Checking your setup` screen. If the daemon is missing, offer
+   visible-terminal AUR installation and tell the user to return afterward.
+   Detect completion without controlling the package manager. Successful checks
+   proceed directly to pairing preparation; there is no extra checks-success
+   confirmation screen. Failures offer a plain-language action, retry, or cancel.
+2. **Prepare for pairing:** if this iPhone was paired before, instruct the user
+   to remove the old pairing on Omarchy and iPhone, and wait for Continue.
+   Existing pairing reuse is safe only when daemon diagnostics prove ANCS
+   readiness; routine reconnection is not a fresh-pairing flow.
+3. **Pairing:** stop the production user service, then run standard daemon setup
+   without `--repair`. Tell the user to open iPhone **Settings → Bluetooth** and
+   choose **“omarchy”**. Setup owns the temporary pairing state and cleanup.
+4. **Confirmation:** show the large passkey when requested. Tell the user to tap
+   **Pair** on the iPhone first, then **Confirm pairing** in the panel. Offer
+   Reject and Cancel; after confirmation proceed directly to notification
+   permission, without an extra waiting screen.
+5. **Allow notifications:** tell the user to tap **Allow** on the iPhone and
+   wait for explicit confirmation in the panel. Keep this step visible until
+   confirmation. Service startup requires both permission confirmation and
+   successful daemon setup completion.
+6. **Complete:** show `All set!` and `Your iPhone will connect shortly.` immediately
+   after permission confirmation, with service enable/start happening in the
+   background when setup has successfully exited. This is not a claim that ANCS
+   is ready; only fresh runtime status makes the dashboard `READY`.
+
+Malformed JSONL, unexpected exit, rejection, timeout, and check failures produce
+short actionable messages with Retry/Cancel, never raw diagnostics. Cancel waits
+for setup process cleanup before another setup or production start. Duplicate or
+conflicting operations cannot run concurrently. Delayed service handoff is
+reconciled before declaring a startup failure.
+
+## Reconnection and Bluetooth policy
+
+- Bluetooth remains powered while the plugin is enabled; disclose that policy.
+  Omarchy handles power/rfkill recovery with debounced, backed-off commands.
+- Routine reconnect is incoming from the iPhone. The daemon advertises,
+  observes services/ANCS, subscribes, and returns to ready. Neither component
+  routinely calls generic Bluetooth Connect or performs connection spam.
+- Disconnect, BlueZ restart, adapter loss, resume, shell restart, range loss, and
+  reboot/login must recover without a permanently dead integration. Routine
+  reconnect should require no desktop action or repeated iPhone Settings visit.
+
+## Missing-pairing recovery
+
+Offer `Set up again` only for fresh, validated, compatible status with a
+configured phone, `state: error`, and `reasonCode: configured-device-not-bonded`.
+Never expose this destructive action for ordinary waiting, disconnection,
+authorization, backoff, stale status, or missing/incompatible daemon states.
+
+Explain that the saved pairing is missing. The explicit action immediately runs
+daemon teardown with device forgetting; no redundant confirmation screen is
+shown. Cleanup owns service stop/disable, configuration/audio-policy removal,
+WirePlumber restoration, and only that phone's Linux-side bond.
+
+Report success only after the daemon is `unconfigured` and its user service is
+inactive and disabled. Return to the ordinary setup-required dashboard without
+starting or opening setup. The next preparation step reminds the user to forget
+the Linux host on the iPhone. Failure, malformed verification, or timeout offers
+Retry/Back without claiming success. Progress survives panel close/reopen; once
+teardown starts, the panel cannot cancel it.
+
+## Integration removal
+
+Removal is deliberate and secondary: a small subdued icon in the configured
+device row, with tooltip and accessible name `Remove integration`. It requires a
+configured phone, fresh compatible status, and no conflicting operation.
+
+Opening it shows a short non-technical confirmation:
+
+- **Remove device:** daemon cleanup and Linux-side bond removal, keeping the
+  installed daemon package.
+- **Remove device & service:** the same cleanup, then visible-terminal package
+  removal only after verified cleanup.
+- **Cancel:** return without changing system state.
+
+Both confirmed choices use `ancs-bridge teardown --forget-device` and verify
+unconfigured/inactive/disabled state. No cancellation or premature success is
+offered once teardown starts. Failure gives Retry/Back and preserves the chosen
+package-removal mode. Shared service state preserves truthful progress when the
+panel closes/reopens.
+
+Completion confirms Linux-side pairing removal, tells the user to forget
+**“omarchy”** in iPhone **Settings → Bluetooth**, and explains that the Omarchy
+plugin remains installed and must be removed separately. Linux cleanup cannot
+delete the iOS-side entry. The optional package terminal is not controlled or
+parsed by the plugin, and the plugin does not claim package removal succeeded.
+Terminal launch/package failure does not undo verified integration cleanup.
+
+Direct plugin deletion cannot perform teardown and can leave service, package,
+configuration, pairing, or audio rules behind. The README must retain manual
+cleanup instructions and this warning.
+
+## Audio, privacy, and interaction rules
+
+- Daemon setup automatically applies its mandatory exact-address iPhone audio
+  suppression/output-only Bluetooth policy and may restart WirePlumber. There
+  is no setup-time opt-out. Disclose those effects; the plugin never writes the
+  audio rule. AirPods and all other Bluetooth devices must remain unaffected.
+- Retain/render operational metadata only (states, phone identity, timestamps,
+  stable reason/error codes). Never display, retain, inspect, or log notification
+  titles, bodies, app identifiers, or payloads, including in setup/test screens
+  and diagnostics. A delivery check observes only `lastNotificationAt`.
+- No analytics or telemetry; no hidden privilege escalation or installers.
+- General phone forgetting and integration removal require explicit
+  confirmation; narrowly eligible `Set up again` is itself the explicit intent.
+- Use Omarchy's native panel primitives, theme, padding, and focus behavior.
+  Opening focuses the keyboard catcher and refreshes service state. Tab/Shift+Tab
+  and Left/Right move through visible actions; Enter/Space activates; Escape
+  closes or cancels only when safe. Closing restores prior focus when available.
+  Every state and removal icon must be keyboard-complete and accessibly labeled.
+
+## Release acceptance and outstanding validation
+
+Feature-level automated and manual checks were recorded for dashboard, setup,
+reset, removal, and waiting guidance. They do not prove the complete release
+matrix. Marketplace scanning, full privacy/security checks, broader hardware
+acceptance, and submission remain outstanding; see
+[architecture validation](architecture.md#validation-and-release-gates).
+
+Release requires reliable guided pairing to ready; next-notification delivery
+after routine reconnect without intervention; correct notification behavior;
+reversible exact-device audio suppression with working AirPods; content-free
+plugin state/logs/diagnostics; safe API incompatibility and cancellation; and no
+dead integration after component restart, suspend, or range loss.
+
+Publish a hardware alpha only with explicit tested-environment limits. After
+`ancs-bridge` 0.1.0 is available in AUR and all blockers are resolved, submit the
+source-only plugin pinned to an exact reviewed plugin commit and declared daemon
+API. Expand adapter/iOS support only after the same complete matrix passes.
+
+## Related decisions
+
+- [Compact dashboard and explicit control](decisions/20260823-PDR-compact-dashboard.md)
+- [Guided setup and permission handoff](decisions/20260828-PDR-guided-setup.md)
+- [Narrow missing-pairing reset](decisions/20260828-PDR-missing-pairing-reset.md)
+- [Secondary confirmed removal](decisions/20260829-PDR-integration-removal.md)
+- [Two-line waiting guidance](decisions/20260925-PDR-waiting-bluetooth-guidance.md)

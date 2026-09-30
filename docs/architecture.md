@@ -1,0 +1,246 @@
+# Architecture
+
+## System boundaries
+
+`omarchy-iphone-notifications` is a source-only Omarchy shell plugin, not an ANCS
+implementation. Plugin ID: `mateuszkowalczyk.iphone-notifications`; manifest
+version: `0.1.0`; MIT license metadata.
+
+The plugin owns UI, validated operational state, process coordination, and
+Omarchy Bluetooth-power policy. The installed daemon owns GATT/ANCS, HID and
+ANCS-soliciting advertisements, temporary pairing agent, trust/configuration,
+notification delivery, exact-device audio suppression, and lifecycle cleanup.
+Quickshell Bluetooth is used for adapter/device observation, not GATT/ANCS or
+generic `Device1.Connect()`.
+
+Initial integration target: Omarchy 4, Quickshell 0.3, BlueZ 5.87, tested Intel
+controller, and a physical iPhone. The canonical external contract is
+[`ancs-bridge` machine API v1 at `c4544e0`](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/docs/prd/02-machine-api.md),
+with its [README](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/README.md)
+as CLI reference (package version `0.1.0`). Do not copy the daemon JSON schemas
+into this repository. Fixtures are reviewed examples, not a competing contract.
+
+## Major components
+
+| Component | Responsibility |
+| --- | --- |
+| `manifest.json` | Source-only `bar-widget` and `service` kinds; `keepLoaded: true`; one widget instance |
+| `Panel.qml` | Combined bar widget and anchored `KeyboardPanel`, dashboard, setup/reset/removal modes, routing, keyboard/focus/accessibility |
+| `Service.qml` | Shared model/controller; adapter observation; daemon/version/status/service refresh; process coordination; Bluetooth power; lifecycle verification |
+| `lib/Contract.js` | API v1 JSON/JSONL validation, safe status projection, top-level state mapping |
+| `lib/Commands.js` | Fixed argv and setup-stdin messages; Bluetooth backoff schedule |
+| `lib/Dashboard.js` | Fixed status/guidance, glyphs, compact and metadata view models |
+| `lib/Setup.js` | Plain-language wizard step/error mapping |
+| `lib/PairingReset.js` | Strict reset eligibility, cleanup verification, safe copy |
+| `lib/IntegrationRemoval.js` | Removal eligibility, cleanup verification, package-mode copy |
+| `tests/` | Node tests, metadata-only daemon fixtures, source-boundary assertions |
+
+The current manifest loads `Panel.qml` as `barWidget` and `Service.qml` as
+`service`. A September Omarchy compatibility update combined the earlier
+separate widget/panel entry points; there is no separate manifest `panel` kind
+or `BarWidget.qml` now. The bar/panel resolves the shared service through
+`shell.serviceFor(manifest.id)` and tolerates temporary absence during startup.
+The panel uses Omarchy's `Panel`/`KeyboardPanel` primitives and shell toggle path.
+
+## State and data flow
+
+1. Service observes `Quickshell.Bluetooth.defaultAdapter` and its power state.
+2. Approximately every ten seconds, and on explicit refresh/operation completion,
+   check daemon `version`, then `status` plus user-unit active/enabled state.
+3. Contract validators reject unsupported versions, malformed required fields,
+   unsafe unknown states, invalid addresses, and invalid timestamps before
+   downstream state-changing workflows. Unknown additive fields are ignored;
+   retained status is an allowlisted metadata projection, never the raw object.
+4. Shared service publishes availability/compatibility, adapter/phone state,
+   systemd state, ANCS/subscription readiness, timestamps, stable errors, and
+   operation progress. UI reads that model and renders fixed user-facing copy.
+5. Refreshes arriving during an active refresh coalesce into one immediate
+   follow-up, rather than waiting another polling interval.
+
+The daemon publishes `$XDG_RUNTIME_DIR/ancs-bridge/status.json`; the current
+plugin reads through `ancs-bridge status`, not a direct file watcher. CLI
+reconciliation handles absent/stale daemon status. File watching was an earlier
+design goal, not a delivered mechanism; retain polling/freshness safety rather
+than claiming an event-driven implementation exists.
+
+Status mapping:
+
+- Valid `unconfigured` → `setup-required`.
+- Fresh active `waiting-for-bluez`, `waiting-for-adapter`, `advertising`,
+  `waiting-for-phone`, `waiting-for-services`, `subscribing`, `backoff` → `waiting`.
+- Fresh active `ready` → `ready`.
+- Missing/incompatible daemon, command errors, absent/stale status, inactive
+  configured service, or `error` → `attention`, with compact stopped/install/
+  upgrade handling. `waiting-for-authorization` gets explicit iPhone permission
+  guidance rather than a destructive reset.
+
+The shared model may contain richer operational metadata than the compact panel
+renders. Detailed daemon codes never become arbitrary user-facing diagnostics.
+
+## Machine-interface safety
+
+- Daemon command stdout is JSON/JSONL without a format flag; stderr is separate
+  diagnostic text, never shell source or panel content.
+- Validate version, known runtime/setup states/events, required field types,
+  reason/error code shape, RFC 3339 timestamps, Bluetooth addresses, and doctor
+  check completeness. Unknown safe codes map to fixed generic guidance.
+- Status output is parsed line-by-line into sanitized state and must contain one
+  non-empty valid JSON record. Do not retain raw status JSON in QML properties;
+  injected unknown notification fields must not survive projection.
+- Setup accepts `state`, `confirmation-request`, `complete`, and `error` events.
+  Pairing responses are explicit newline-delimited JSON written with
+  `Process.write()` and `stdinEnabled: true`. The pinned current daemon does not
+  require a request ID for confirm/reject/cancel; the helper also supports the
+  validated request-ID form when supplied.
+
+## Process and lifecycle coordination
+
+All launches are argv arrays from the command boundary; no shell interpolation
+of daemon output, phone names, addresses, or diagnostics is allowed.
+
+| Action | Fixed command |
+| --- | --- |
+| Version / diagnostics / status | `ancs-bridge version`, `ancs-bridge doctor`, `ancs-bridge status` |
+| Setup | `ancs-bridge setup` (UI never requests `--repair`) |
+| Runtime toggle | `systemctl --user start/stop ancs-bridge.service` |
+| Setup handoff | `systemctl --user enable --now ancs-bridge.service` |
+| Reconciliation | `systemctl --user is-active/is-enabled ancs-bridge.service` |
+| Reset / confirmed removal | `ancs-bridge teardown --forget-device` |
+| Bluetooth power | `omarchy bluetooth power on` |
+| Package install | `omarchy launch terminal omarchy pkg aur add ancs-bridge` |
+| Optional package removal | `omarchy launch terminal omarchy pkg drop ancs-bridge` |
+
+The slash-separated command names above denote separate fixed invocations, not
+literal arguments. Package actions open a visible terminal; the plugin neither
+supervises nor parses the package-manager session. Installation completion is
+detected through binary/version checks; package removal success is not asserted.
+
+Setup, service control, reset, and removal are mutually exclusive. Always stop
+the production unit before setup, even when cached active state says inactive:
+an enabled unit may be restarting. Setup starts only after that stop succeeds.
+Successful setup plus explicit permission confirmation gates enable/start.
+The UI's immediate completion screen is separate from service startup and ANCS
+readiness; reconcile a delayed handoff before reporting failure. Cancellation
+sends the explicit cancel command, stops setup processes, and waits for exit/
+cleanup before freeing the workflow for another operation.
+
+Reset and removal share the public teardown boundary but retain separate UI
+state. A zero exit alone is not success: reconcile validated `unconfigured`
+status and inactive/disabled user-unit state. Bounded verification failure or
+timeout gives fixed Retry/Back guidance. Teardown progress lives in the shared
+service and survives panel close/reopen; running teardown is not cancellable
+from the panel. Never delete daemon configuration, bonds, service state, or
+WirePlumber/audio rules directly. Linux cleanup cannot remove the iPhone bond.
+
+## Persistence, Bluetooth, and audio
+
+- Plugin operation/view state is in memory; there is no notification store or
+  plugin-owned persistent device/configuration database. Shell restart rebuilds
+  the model from daemon, Bluetooth, and systemd state. Panel persistence means
+  close/reopen within the running service, not durable unfinished wizard state.
+- The daemon owns configuration, pairing, user-service lifecycle, status file,
+  and exact-address WirePlumber policy. Setup applies the output-only phone-audio
+  role automatically and may restart WirePlumber; teardown restores it. The
+  plugin only discloses/delegates this policy and must not affect AirPods.
+- Bluetooth-power requests are debounced and backed off through the fixed
+  1/2/5/10/30-second schedule, with one power process at a time. Persistent
+  rfkill recovery belongs to Omarchy. Polling/install/cleanup transitions must
+  not produce command storms.
+- Incoming iPhone reconnection belongs to the daemon. It recreates stale
+  advertisements/handles after disconnect, BlueZ restart, adapter loss, or
+  resume, with its documented backoff/reconciliation. The plugin does not add
+  generic Connect loops, proactive reconnect/reset, or in-place bond repair.
+
+## Security and distribution
+
+Source delivery contains QML/JavaScript, manifest, documentation, fixtures, and
+static assets only. No bundled executable/native library/binary archive,
+`sudo`, `pkexec`, hidden privilege escalation, install hook, analytics, or
+telemetry. Manage only the documented daemon and its per-user unit.
+
+Retain operational metadata only. Notification title/body/app/payload must never
+enter plugin logs, retained state, files, setup/test UI, or rendered diagnostics.
+The ordinary desktop notification belongs to the daemon. Keep README disclosures
+for dependency, package/service capabilities, Bluetooth power, audio changes,
+recovery, and residual state after direct plugin deletion. Package/service
+capabilities require marketplace review; the plugin must not claim a
+bundled-binary capability.
+
+## Validation and release gates
+
+Routine automated checks:
+
+```bash
+node --test tests/*.test.js
+git diff --check
+```
+
+Cover source-only manifest/entry-point loading and service resolution, state
+mapping/stale fallback, unknown additive fields, malformed/incompatible data,
+invalid addresses/states, exact argv/stdin responses, wizard transitions,
+rejection/cancel/retry/unexpected exit, service-handoff races, no auto-open or
+polling/power loops, reset/removal eligibility and exclusion, verified cleanup,
+retry mode preservation, and package launch only after cleanup. Fixture-driven
+tests must not mutate real Bluetooth, systemd, WirePlumber, or pairing state.
+
+QML lint and Quickshell smoke loading complement live-shell visual/keyboard QA;
+static lint missed real panel-instantiation and icon-hover errors during removal
+validation. Check every dashboard/wizard/reset/removal state with active theme,
+native padding/underline, focus movement/restoration, keyboard activation,
+accessible labels, cancellation, and truthful progress across panel reopen.
+
+Before a fresh-setup hardware test, use only public lifecycle commands:
+
+```text
+ancs-bridge teardown --forget-device
+ancs-bridge status
+systemctl --user is-active ancs-bridge.service
+systemctl --user is-enabled ancs-bridge.service
+```
+
+Verify `unconfigured`, inactive, and disabled, then forget the Linux host on the
+iPhone. No direct deletion of daemon-owned configuration, bonds, or audio rules.
+Use a disposable test configuration and compatible installed daemon; run
+package removal after teardown-dependent cases.
+
+The complete Omarchy 4/Quickshell 0.3/BlueZ 5.87/Intel/physical-iPhone matrix must
+cover:
+
+- Fresh guided pairing and existing-pair reuse only with proven ANCS readiness.
+- Confirmed missing-bond reset to verified unconfigured/inactive/disabled state.
+- Wrong-device/passkey rejection, cancellation, timeout, and retry.
+- Representative notifications locked/unlocked with different preview settings,
+  including Added, Modified, and Removed behavior.
+- Recovery after daemon, shell, and BlueZ restart, adapter cycle, suspend/lid
+  cycle, iPhone Bluetooth off/on, range loss, and reboot/login.
+- Twenty disconnect/reconnect cycles without dead session, unbounded growth, or
+  unintended duplicates. After ready, the next notification forwards without
+  desktop intervention or repeated iPhone Settings visits.
+- No content in journal, status, plugin state, setup UI, or diagnostics; search
+  using injected canaries, including unknown additive fields.
+- Configured iPhone absent as a PipeWire audio device while ANCS stays ready;
+  AirPods playback/microphone working before, during, and after setup/reconnect.
+- Both removal options forgetting the Linux bond, service stopped/disabled,
+  audio rule removed, WirePlumber healthy, correct iPhone-side guidance, and
+  separate visible package removal.
+
+Before release, run the current
+[marketplace security scanner](https://github.com/HANCORE-linux/omarchy-plugin-marketplace/blob/main/SECURITY.md)
+with no bundled-binary finding, review package/service capabilities, audit fixed
+argv and privilege boundaries, and complete content-canary validation. Verify
+Bluetooth/audio/WirePlumber disclosure; documentation describes the policy but
+this migration does not assert that every wizard disclosure has been tested.
+
+Block release for unreliable pairing/readiness, reconnect spam/manual dependence,
+broken ANCS/AirPods audio policy, content leakage, permanently dead restart/resume
+states, incompatible-API mutation, competing setup/production processes or
+unresolved cancel cleanup, or missing plugin-deletion warnings. Previously
+completed feature QA is not evidence that this full matrix or marketplace
+submission passed. Pin submission to an exact reviewed plugin commit and declared
+daemon API after the daemon package is available.
+
+## Related decisions
+
+- [Source-only daemon and API boundary](decisions/20260822-ADR-daemon-boundary.md)
+- [Verified daemon-owned cleanup](decisions/20260829-ADR-verified-teardown.md)
+- [Zen Handoff migration](decisions/20260930-ADR-zen-handoff.md)
