@@ -244,3 +244,4 @@ daemon API after the daemon package is available.
 - [Source-only daemon and API boundary](decisions/20260822-ADR-daemon-boundary.md)
 - [Verified daemon-owned cleanup](decisions/20260829-ADR-verified-teardown.md)
 - [Zen Handoff migration](decisions/20260930-ADR-zen-handoff.md)
+- [Zen Handoff workflow update](decisions/20261009-ADR-zen-handoff-update.md)
