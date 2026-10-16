@@ -38,25 +38,21 @@ function controller(overrides = {}) {
   return context
 }
 
-test("recipe pins exact daemon source, checksum, locked build and inert package contents", () => {
-  const recipe = read("packaging/ancs-bridge/PKGBUILD")
-  assert.match(recipe, /pkgver=0\.1\.0\npkgrel=1/)
-  assert.match(recipe, /_commit=c4544e07060245f939f0a2fc0dbe18de10be2ba4/)
-  assert.match(recipe, /source=\("\$pkgname-\$_commit.tar.gz::\$url\/archive\/\$_commit.tar.gz"\)/)
-  assert.match(recipe, /sha256sums=\('df3361c020b40c9650f2f3b3d24afc7df79b95a5da5963cc1c258dfa47150183'\)/)
-  assert.match(recipe, /cargo fetch --locked --target/)
-  assert.match(recipe, /cargo build --release --locked --frozen --offline/)
-  assert.match(recipe, /cargo test --all-targets --locked --frozen --offline/)
-  assert.match(recipe, /depends=\('bluez' 'dbus' 'wireplumber'\)/)
-  assert.match(recipe, /makedepends=\('cargo' 'pkgconf'\)/)
-  assert.match(recipe, /\$pkgdir\/usr\/bin\/ancs-bridge/)
-  assert.match(recipe, /\$pkgdir\/usr\/lib\/systemd\/user\/ancs-bridge.service/)
-  assert.doesNotMatch(recipe, /SKIP|refs\/heads|refs\/tags|install=|systemctl|sudo|setup|teardown/)
+test("public recipe is pinned separately from daemon source with no duplicate recipe", () => {
+  assert.equal(fs.existsSync(path.join(__dirname, "../packaging/ancs-bridge/PKGBUILD")), false)
+  const guide = read("docs/daemon-package.md")
+  assert.match(guide, /c4544e07060245f939f0a2fc0dbe18de10be2ba4/)
+  assert.match(guide, /0\.1\.0-2/)
+  assert.match(guide, new RegExp(Commands.INSTALL_RECIPE_COMMIT))
+  assert.match(Commands.INSTALL_RECIPE_COMMIT, /^[a-f0-9]{40}$/)
+  assert.notEqual(Commands.INSTALL_RECIPE_COMMIT, "c4544e07060245f939f0a2fc0dbe18de10be2ba4")
+  assert.ok(Commands.INSTALL_INSTRUCTIONS.includes("git checkout --detach " + Commands.INSTALL_RECIPE_COMMIT + " &&"))
+  assert.doesNotMatch(Commands.INSTALL_INSTRUCTIONS, /omarchy-iphone-notifications\.git|refs\/heads|refs\/tags|git pull/)
 })
 
 test("copy/open action never executes the build, including when all copied text is pasted", () => {
   assert.deepEqual(Commands.INSTALL_TERMINAL_ARGV, ["omarchy", "launch", "terminal"])
-  assert.match(Commands.INSTALL_INSTRUCTIONS, /git clone https:\/\/github.com\/mateuszkowalczyk\/omarchy-iphone-notifications.git/)
+  assert.match(Commands.INSTALL_INSTRUCTIONS, /git clone --no-checkout https:\/\/github.com\/mateuszkowalczyk\/ancs-bridge.git ancs-bridge-build &&/)
   assert.match(Commands.INSTALL_INSTRUCTIONS, /less PKGBUILD/)
   assert.match(Commands.INSTALL_INSTRUCTIONS, /# Only after review, TYPE separately: makepkg --syncdeps --install/)
   const executable = Commands.INSTALL_INSTRUCTIONS.split("\n").filter(line => !line.startsWith("#")).join("\n")

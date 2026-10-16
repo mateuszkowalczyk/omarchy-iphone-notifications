@@ -24,7 +24,7 @@ until they pass the complete hardware matrix.
   Bluetooth power policy.
 
 `ancs-bridge` is installed separately. Setup offers copyable instructions to
-review and [build a local pacman package](packaging/ancs-bridge/README.md) in a
+review and [build a local pacman package](docs/daemon-package.md) in a
 visible terminal, without AUR or a prebuilt repository. The plugin opens only a
 terminal; it never runs the recipe or package manager, bundles an executable,
 uses an install hook, or acquires privileges. Package removal uses Omarchy's

@@ -1,9 +1,11 @@
 # Local daemon package
 
-Temporary baseline: `ancs-bridge` **0.1.0-1**, machine API **v1**, source commit
+Temporary baseline: `ancs-bridge` **0.1.0-2**, machine API **v1**, source commit
 `c4544e07060245f939f0a2fc0dbe18de10be2ba4`. Issue #13 must select/revalidate the
 release revision. This recipe builds from source; it is not an AUR dependency or
-a prebuilt binary repository.
+a prebuilt binary repository. The canonical recipe lives in the public
+[`ancs-bridge` repository](https://github.com/mateuszkowalczyk/ancs-bridge);
+there is no duplicate recipe in this plugin repository.
 
 On Arch/Omarchy, prerequisites are `base-devel`, `git`, `rust` (provides cargo)
 and `pkgconf`, plus `less` for recipe review. Install missing prerequisites using your normal package manager
@@ -16,8 +18,9 @@ prompt in your terminal.
 Run each step separately and stop on any error. Choose a fresh directory:
 
 ```sh
-git clone https://github.com/mateuszkowalczyk/omarchy-iphone-notifications.git iphone-notifications-build
-cd iphone-notifications-build/packaging/ancs-bridge
+git clone --no-checkout https://github.com/mateuszkowalczyk/ancs-bridge.git ancs-bridge-build
+cd ancs-bridge-build
+git checkout --detach 9063449e9d0da31df9b5c4860308d8ffcbaebd85
 less PKGBUILD
 ```
 
@@ -29,8 +32,11 @@ makepkg --syncdeps --install
 ```
 
 Do not blindly paste an entire script: PKGBUILDs are executable shell code.
-The GitHub checkout supplies the current recipe for review, not an automatic
-update mechanism. The daemon source itself is pinned to the full commit above.
+The exact [recipe commit](https://github.com/mateuszkowalczyk/ancs-bridge/blob/9063449e9d0da31df9b5c4860308d8ffcbaebd85/PKGBUILD)
+is `9063449e9d0da31df9b5c4860308d8ffcbaebd85`, distinct from the daemon source
+commit. Both pins are immutable inputs; neither follows a moving branch.
+The public clone needs no plugin-repository credentials. The daemon source
+itself is pinned to the full commit above.
 For updates, review a newer approved recipe and rebuild manually.
 
 Pacman owns `/usr/bin/ancs-bridge`, its MIT license and
@@ -49,4 +55,7 @@ ancs-bridge version
 ```
 
 Use the plugin's confirmed integration cleanup before later package removal;
-see the root README. The plugin cannot verify success of package-manager prompts.
+see the [root README](../README.md). The plugin cannot verify success of package-manager prompts.
+
+Exact disposable build/install evidence and remaining limitations are recorded in
+[local-package validation](validation/local-package.md).
