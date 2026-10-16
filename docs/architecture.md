@@ -110,7 +110,7 @@ of daemon output, phone names, addresses, or diagnostics is allowed.
 | Reconciliation | `systemctl --user is-active/is-enabled ancs-bridge.service` |
 | Reset / confirmed removal | `ancs-bridge teardown --forget-device` |
 | Bluetooth power | `omarchy bluetooth power on` |
-| Package build/install | User-invoked, visible-terminal workflow to review the GitHub-hosted PKGBUILD and build/install locally with `makepkg` |
+| Package build/install | User-invoked, visible-terminal workflow to review the public `ancs-bridge` repository's PKGBUILD and build/install locally with `makepkg` |
 | Optional package removal | `omarchy launch terminal omarchy pkg drop ancs-bridge` |
 
 The slash-separated command names above denote separate fixed invocations, not
@@ -118,9 +118,12 @@ literal arguments. For installation, the wizard presents a copyable command
 sequence for the user to review and run in a visible terminal; the plugin does
 not execute the PKGBUILD, supervise the build, acquire privileges, or parse the
 package-manager session. The selected local-build path makes a pacman-managed
-package from the reviewed recipe, temporarily pinned to daemon commit `c4544e0`
-(API v1, package `0.1.0`). Installation completion is detected through daemon
-version/API checks; package removal success is not asserted. The source-only
+package from the reviewed recipe in the public `ancs-bridge` repository,
+temporarily pinned to daemon commit `c4544e0` (API v1, package `0.1.0`). The
+plugin repository may remain private; the public recipe must build the exact
+approved source commit rather than the older `v0.1.0` release tag. Installation
+completion is detected through daemon version/API checks; package removal
+success is not asserted. The source-only
 plugin does not contain the daemon binary. Do not depend on AUR or a prebuilt
 binary repository for this path.
 

@@ -30,6 +30,16 @@ an unmanaged cargo install, or a plugin-bundled daemon for this workflow. The
 implementation task must keep the recipe reviewable and must not silently modify
 the external daemon repository.
 
+On 2026-10-16, after implementation confirmed that this plugin repository is
+private and its recipe cannot be cloned by intended unauthenticated users, the
+human approved updating the existing PKGBUILD in the public
+[`ancs-bridge` repository](https://github.com/mateuszkowalczyk/ancs-bridge) to
+build the exact already-approved `c4544e0` source baseline. That repository is
+the canonical public home for this daemon's recipe; this approval supersedes the
+earlier no-external-repository-change constraint for the packaging recipe only.
+It does not authorize changes to daemon source, a moving source pin, or a change
+to the temporary version/API baseline.
+
 ## Consequences
 
 - Users need the daemon's build prerequisites and build the package locally.
@@ -38,6 +48,10 @@ the external daemon repository.
 - Pacman tracks installation and supports ordinary package removal.
 - The plugin remains source-only; it neither runs the PKGBUILD nor controls the
   package manager, and it claims success only after daemon version/API checks.
+- The reviewed package recipe is publicly accessible beside the daemon source,
+  while the plugin repository may remain private. The recipe must be pinned to
+  the exact approved daemon commit; a recipe commit and daemon source commit are
+  separate reviewable inputs.
 - Release cannot use the temporary `0.1.0` pin without completing the separate
   pre-release daemon update and validation.
 
@@ -55,4 +69,7 @@ the external daemon repository.
 ## Provenance
 
 - Human decision on issue #7, 2026-10-16.
+- Human approval on issue #7, 2026-10-16, to update the external daemon
+  repository's PKGBUILD for public access while preserving the exact `c4544e0`
+  implementation baseline.
 - Existing daemon boundary: [ADR — Source-only plugin and daemon contract boundary](20260822-ADR-daemon-boundary.md).
