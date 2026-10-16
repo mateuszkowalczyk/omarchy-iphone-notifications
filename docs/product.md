@@ -25,8 +25,10 @@ release obligations, not completed claims.
 - Initial compatibility target: Omarchy 4, Quickshell 0.3, BlueZ 5.87, the tested
   Intel Bluetooth controller, and a physical iPhone. Other adapters remain
   experimental until they pass the same complete hardware matrix.
-- Daemon machine API v1, pinned to reviewed daemon commit `c4544e0` (package
-  version `0.1.0`) until a tagged release is deliberately adopted.
+- Current implementation baseline: daemon machine API v1 at reviewed commit
+  `c4544e0` (package version `0.1.0`). This is temporary; before release, a
+  separate review must select the then-current compatible exact daemon revision
+  and revalidate affected behavior. Never follow a moving branch.
 - No notification actions, replies, history, filters, multiple phones, media
   control, Apple Media Service, MAP/SMS, or non-Omarchy frontends.
 
@@ -81,11 +83,13 @@ upgrade required states), not a separate window or automatic onboarding popup.
 The wizard replaces dashboard content with one short step at a time.
 
 1. **Setup checks:** check daemon presence/API, Bluetooth, and system readiness
-   behind one `Checking your setup` screen. If the daemon is missing, offer
-   visible-terminal AUR installation and tell the user to return afterward.
-   Detect completion without controlling the package manager. Successful checks
-   proceed directly to pairing preparation; there is no extra checks-success
-   confirmation screen. Failures offer a plain-language action, retry, or cancel.
+   behind one `Checking your setup` screen. If the daemon is missing, offer a
+   visible-terminal, copyable workflow for reviewing a GitHub-hosted PKGBUILD and
+   building/installing the pacman-managed package locally with `makepkg`; tell
+   the user to return afterward. Detect completion without controlling the
+   package manager. Successful checks proceed directly to pairing preparation;
+   there is no extra checks-success confirmation screen. Failures offer a
+   plain-language action, retry, or cancel.
 2. **Prepare for pairing:** if this iPhone was paired before, instruct the user
    to remove the old pairing on Omarchy and iPhone, and wait for Continue.
    Existing pairing reuse is safe only when daemon diagnostics prove ANCS
@@ -206,10 +210,12 @@ reversible exact-device audio suppression with working AirPods; content-free
 plugin state/logs/diagnostics; safe API incompatibility and cancellation; and no
 dead integration after component restart, suspend, or range loss.
 
-Publish a hardware alpha only with explicit tested-environment limits. After
-`ancs-bridge` 0.1.0 is available in AUR and all blockers are resolved, submit the
-source-only plugin pinned to an exact reviewed plugin commit and declared daemon
-API. Expand adapter/iOS support only after the same complete matrix passes.
+Publish a hardware alpha only with explicit tested-environment limits. Before
+release, update the temporary `ancs-bridge` 0.1.0 baseline through the separate
+pre-release revision review, complete all blockers, and validate the selected
+candidate. Submit the source-only plugin pinned to an exact reviewed plugin
+commit and declared daemon API. Expand adapter/iOS support only after the same
+complete matrix passes.
 
 ## Related decisions
 
@@ -218,3 +224,4 @@ API. Expand adapter/iOS support only after the same complete matrix passes.
 - [Narrow missing-pairing reset](decisions/20260828-PDR-missing-pairing-reset.md)
 - [Secondary confirmed removal](decisions/20260829-PDR-integration-removal.md)
 - [Two-line waiting guidance](decisions/20260925-PDR-waiting-bluetooth-guidance.md)
+- [Build the daemon from a reviewed local PKGBUILD](decisions/20261016-ADR-local-pkgbld-install.md)

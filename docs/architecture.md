@@ -14,11 +14,14 @@ Quickshell Bluetooth is used for adapter/device observation, not GATT/ANCS or
 generic `Device1.Connect()`.
 
 Initial integration target: Omarchy 4, Quickshell 0.3, BlueZ 5.87, tested Intel
-controller, and a physical iPhone. The canonical external contract is
+controller, and a physical iPhone. The current implementation baseline is
 [`ancs-bridge` machine API v1 at `c4544e0`](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/docs/prd/02-machine-api.md),
 with its [README](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/README.md)
-as CLI reference (package version `0.1.0`). Do not copy the daemon JSON schemas
-into this repository. Fixtures are reviewed examples, not a competing contract.
+as CLI reference (package version `0.1.0`). This is a temporary implementation
+pin; a separate pre-release task must select and review the then-current
+compatible revision and revalidate affected behavior. Do not copy the daemon
+JSON schemas into this repository. Fixtures are reviewed examples, not a
+competing contract.
 
 ## Major components
 
@@ -107,13 +110,19 @@ of daemon output, phone names, addresses, or diagnostics is allowed.
 | Reconciliation | `systemctl --user is-active/is-enabled ancs-bridge.service` |
 | Reset / confirmed removal | `ancs-bridge teardown --forget-device` |
 | Bluetooth power | `omarchy bluetooth power on` |
-| Package install | `omarchy launch terminal omarchy pkg aur add ancs-bridge` |
+| Package build/install | User-invoked, visible-terminal workflow to review the GitHub-hosted PKGBUILD and build/install locally with `makepkg` |
 | Optional package removal | `omarchy launch terminal omarchy pkg drop ancs-bridge` |
 
 The slash-separated command names above denote separate fixed invocations, not
-literal arguments. Package actions open a visible terminal; the plugin neither
-supervises nor parses the package-manager session. Installation completion is
-detected through binary/version checks; package removal success is not asserted.
+literal arguments. For installation, the wizard presents a copyable command
+sequence for the user to review and run in a visible terminal; the plugin does
+not execute the PKGBUILD, supervise the build, acquire privileges, or parse the
+package-manager session. The selected local-build path makes a pacman-managed
+package from the reviewed recipe, temporarily pinned to daemon commit `c4544e0`
+(API v1, package `0.1.0`). Installation completion is detected through daemon
+version/API checks; package removal success is not asserted. The source-only
+plugin does not contain the daemon binary. Do not depend on AUR or a prebuilt
+binary repository for this path.
 
 Setup, service control, reset, and removal are mutually exclusive. Always stop
 the production unit before setup, even when cached active state says inactive:
@@ -245,3 +254,4 @@ daemon API after the daemon package is available.
 - [Verified daemon-owned cleanup](decisions/20260829-ADR-verified-teardown.md)
 - [Zen Handoff migration](decisions/20260930-ADR-zen-handoff.md)
 - [Zen Handoff workflow update](decisions/20261009-ADR-zen-handoff-update.md)
+- [Build the daemon from a reviewed local PKGBUILD](decisions/20261016-ADR-local-pkgbld-install.md)
