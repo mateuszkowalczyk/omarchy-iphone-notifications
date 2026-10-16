@@ -64,8 +64,24 @@ limited to the disposable root; the candidate package installation had no errors
   or clipboard action was activated. Expected fixture/missing-D-Bus warnings
   were observed. This is smoke loading, not full visual/focus/hardware QA.
 
-The GitHub clone instructions refer to the default branch after this change is
-merged; before merge the recipe exists only on the task branch. Recipe inspection
-and build/install were tested on the candidate copy, not falsely attributed to
-the pre-merge default branch. Full user-terminal clipboard/password and live
-wizard/pairing acceptance remain separate from these isolated checks.
+## Blocking distribution-access finding
+
+A final clean-environment test of the copyable GitHub clone failed before recipe
+review: `fatal: could not read Username for 'https://github.com': No such device
+or address`. GitHub reports this plugin repository as **PRIVATE**; an anonymous
+request to its page returns HTTP 404. The external daemon repository is public,
+so the pinned source download and disposable build/install above succeeded.
+
+The implementation is therefore **not ready for review/acceptance** as a general
+end-user distribution path. Merging the recipe does not resolve repository
+access. Coordinator must resolve how users will access this GitHub-hosted recipe
+without the Builder changing repository visibility, introducing a new hosting
+location, or silently requiring private-repository credentials. No host GitHub
+credentials were copied into the disposable environment, and no repository
+visibility or authentication policy was changed.
+
+The current clone instructions also refer to the default branch after this
+change is merged; before merge the recipe exists only on the task branch.
+Recipe inspection and build/install were tested on the candidate copy, not
+falsely attributed to a working anonymous GitHub clone. Full user-terminal
+clipboard/password and live wizard/pairing acceptance remain unverified.
