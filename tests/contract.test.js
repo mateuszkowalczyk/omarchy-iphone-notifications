@@ -73,7 +73,7 @@ test("fixed process commands never interpolate daemon output", () => {
   assert.equal(Commands.setupResponse("reject"), '{"v":1,"command":"reject"}\n')
   assert.equal(Commands.setupResponse("confirm", "opaque-id", true), '{"v":1,"command":"confirm","requestId":"opaque-id","accept":true}\n')
   assert.deepEqual(Commands.bluetoothPowerOn(), ["omarchy", "bluetooth", "power", "on"])
-  assert.deepEqual(Commands.INSTALL_TERMINAL_ARGV, ["omarchy", "launch", "terminal", "omarchy", "pkg", "aur", "add", "ancs-bridge"])
+  assert.deepEqual(Commands.INSTALL_TERMINAL_ARGV, ["omarchy", "launch", "terminal"])
   assert.deepEqual(Commands.REMOVE_TERMINAL_ARGV, ["omarchy", "launch", "terminal", "omarchy", "pkg", "drop", "ancs-bridge"])
   assert.deepEqual([0, 1, 2, 99].map(Commands.backoffDelay), [1000, 2000, 5000, 30000])
 })
