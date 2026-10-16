@@ -23,10 +23,12 @@ until they pass the complete hardware matrix.
 - Keeps Bluetooth powered while the plugin is enabled, through Omarchy's
   Bluetooth power policy.
 
-`ancs-bridge` must already be installed. Installation and package removal are
-performed only in a visible terminal using Omarchy's package workflow; the
-plugin does not bundle an executable, use an install hook, or invoke privilege
-escalation.
+`ancs-bridge` is installed separately. Setup offers copyable instructions to
+review and [build a local pacman package](packaging/ancs-bridge/README.md) in a
+visible terminal, without AUR or a prebuilt repository. The plugin opens only a
+terminal; it never runs the recipe or package manager, bundles an executable,
+uses an install hook, or acquires privileges. Package removal uses Omarchy's
+visible-terminal package workflow.
 
 ## Audio and service policy
 

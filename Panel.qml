@@ -184,6 +184,7 @@ Panel {
     if (!setup) return
     if (root.setupStep === "install") {
       if (root.setupActionIndex === 0) {
+        Quickshell.execDetached(["wl-copy", Commands.INSTALL_INSTRUCTIONS])
         Quickshell.execDetached(Commands.INSTALL_TERMINAL_ARGV)
         setup.waitForInstallation()
       } else if (root.setupActionIndex === 1) setup.checkSetupDependency()
@@ -550,13 +551,13 @@ Panel {
 
       Item { width: parent.width; implicitHeight: Style.space(4) }
 
-      Row {
+      Flow {
         width: parent.width
         spacing: Style.space(8)
 
         Button {
           visible: root.setupStep === "install"
-          text: "Open terminal"
+          text: "Copy & open terminal"
           foreground: root.contentForeground
           fontFamily: Style.font.family
           hasCursor: root.setupActionIndex === 0

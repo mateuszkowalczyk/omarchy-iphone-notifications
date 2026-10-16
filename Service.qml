@@ -154,7 +154,7 @@ Item {
   }
 
   function checkSetupDependency() {
-    if (!root.setupActive || setupVersionProcess.running) return false
+    if (!root.setupActive || root.setupStep !== "install" || setupVersionProcess.running || setupDoctorProcess.running) return false
     setupVersionProcess.running = true
     return true
   }
@@ -162,6 +162,7 @@ Item {
   function startSetupChecks() {
     root.setupStep = root.daemonAvailable ? "checking" : "install"
     if (root.daemonAvailable) setupVersionProcess.running = true
+    else root.waitForInstallation()
   }
 
   function continueSetup() {
@@ -184,6 +185,7 @@ Item {
     if (!root.setupActive) return
     if (exitCode !== 0) {
       root.setupStep = "install"
+      setupInstallTimer.restart()
       return
     }
     try {
@@ -191,6 +193,7 @@ Item {
       setupInstallTimer.stop()
       setupDoctorProcess.running = true
     } catch (error) {
+      setupInstallTimer.stop()
       root.setupErrorCode = "unsupported-api-version"
       root.setupStep = "error"
     }
