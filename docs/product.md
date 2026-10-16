@@ -84,10 +84,11 @@ The wizard replaces dashboard content with one short step at a time.
 
 1. **Setup checks:** check daemon presence/API, Bluetooth, and system readiness
    behind one `Checking your setup` screen. If the daemon is missing, offer a
-   visible-terminal, copyable workflow for reviewing a GitHub-hosted PKGBUILD and
-   building/installing the pacman-managed package locally with `makepkg`; tell
-   the user to return afterward. Detect completion without controlling the
-   package manager. Successful checks proceed directly to pairing preparation;
+   visible-terminal, copyable workflow for reviewing the publicly accessible
+   `ancs-bridge` PKGBUILD and building/installing the pacman-managed package
+   locally with `makepkg`; tell the user to return afterward. Detect completion
+    without controlling the package manager. Successful checks proceed directly
+    to pairing preparation;
    there is no extra checks-success confirmation screen. Failures offer a
    plain-language action, retry, or cancel.
 2. **Prepare for pairing:** if this iPhone was paired before, instruct the user
