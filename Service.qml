@@ -466,7 +466,15 @@ Item {
       root.removalStep = "complete"
       root.removalErrorCode = ""
       root.removalCheckAttempts = 0
-      if (root.removalRemovePackage) Quickshell.execDetached(Commands.REMOVE_TERMINAL_ARGV)
+      if (root.removalRemovePackage) {
+        // Detached launch cannot confirm terminal or package-manager success.
+        // Even a synchronous launch error must not undo verified cleanup.
+        try {
+          Quickshell.execDetached(Commands.REMOVE_TERMINAL_ARGV)
+        } catch (error) {
+          root.removalErrorCode = "terminal-launch-failed"
+        }
+      }
       return
     }
     root.removalCheckAttempts += 1

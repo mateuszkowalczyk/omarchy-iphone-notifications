@@ -56,6 +56,8 @@ ancs-bridge version
 
 Use the plugin's confirmed integration cleanup before later package removal;
 see the [root README](../README.md). The plugin cannot verify success of package-manager prompts.
+See [package-removal validation](validation/package-removal.md) for matching
+package identity, disposable removal evidence and remaining hardware checks.
 
 Exact disposable build/install evidence and remaining limitations are recorded in
 [local-package validation](validation/local-package.md).
