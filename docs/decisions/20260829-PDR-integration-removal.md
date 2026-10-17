@@ -25,6 +25,11 @@ the fixed visible package-removal terminal automatically only after cleanup is
 verified. Retry preserves that selection. The plugin does not control the
 terminal session or assert package-removal success.
 
+The package-command handoff above is superseded by the accepted
+[20261017 manual-removal decision](20261017-PDR-manual-package-removal.md):
+open a plain terminal and offer a user-run narrow command, not automatic
+execution of Omarchy's recursive package-removal wrapper.
+
 Completion confirms Linux-side cleanup, reminds the user to forget “omarchy” in
 iPhone Bluetooth settings, and explains separate plugin removal. Warn that
 directly deleting the plugin cannot run cleanup. All actions support keyboard,
