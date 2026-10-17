@@ -40,6 +40,12 @@ earlier no-external-repository-change constraint for the packaging recipe only.
 It does not authorize changes to daemon source, a moving source pin, or a change
 to the temporary version/API baseline.
 
+On 2026-10-17, the human selected waiting for a newer stable upstream release
+in issue #13 rather than adopting unreleased revision `78285037`. Keep the
+temporary baseline unchanged until a newer compatible stable release exists
+and its exact revision receives human approval. Issue #13 remains a release
+blocker; waiting does not waive the pre-release update or validation gates.
+
 ## Consequences
 
 - Users need the daemon's build prerequisites and build the package locally.

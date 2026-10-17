@@ -23,6 +23,11 @@ compatible revision and revalidate affected behavior. Do not copy the daemon
 JSON schemas into this repository. Fixtures are reviewed examples, not a
 competing contract.
 
+The 2026-10-17 decision on #13 is to wait for a newer stable upstream release,
+not adopt an unreleased revision. The temporary pin remains unchanged and #13
+continues to block final release validation until exact-revision approval and
+the required update/checks are complete.
+
 ## Major components
 
 | Component | Responsibility |

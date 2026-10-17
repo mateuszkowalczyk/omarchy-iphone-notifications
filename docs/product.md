@@ -29,6 +29,8 @@ release obligations, not completed claims.
   `c4544e0` (package version `0.1.0`). This is temporary; before release, a
   separate review must select the then-current compatible exact daemon revision
   and revalidate affected behavior. Never follow a moving branch.
+  The human chose to wait for a newer stable release on 2026-10-17; no
+  unreleased replacement revision is approved.
 - No notification actions, replies, history, filters, multiple phones, media
   control, Apple Media Service, MAP/SMS, or non-Omarchy frontends.
 
