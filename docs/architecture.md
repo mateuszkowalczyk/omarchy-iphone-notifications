@@ -111,7 +111,7 @@ of daemon output, phone names, addresses, or diagnostics is allowed.
 | Reset / confirmed removal | `ancs-bridge teardown --forget-device` |
 | Bluetooth power | `omarchy bluetooth power on` |
 | Package build/install | User-invoked, visible-terminal workflow to review the public `ancs-bridge` repository's PKGBUILD and build/install locally with `makepkg` |
-| Optional package removal | `omarchy launch terminal omarchy pkg drop ancs-bridge` |
+| Optional package removal | Open a plain terminal; offer user-run `sudo pacman -R ancs-bridge` only after verified cleanup |
 
 The slash-separated command names above denote separate fixed invocations, not
 literal arguments. For installation, the wizard presents a copyable command
@@ -167,8 +167,13 @@ WirePlumber/audio rules directly. Linux cleanup cannot remove the iPhone bond.
 
 Source delivery contains QML/JavaScript, manifest, documentation, fixtures, and
 static assets only. No bundled executable/native library/binary archive,
-`sudo`, `pkexec`, hidden privilege escalation, install hook, analytics, or
+plugin-executed `sudo`/`pkexec`, hidden privilege escalation, install hook, analytics, or
 telemetry. Manage only the documented daemon and its per-user unit.
+
+Displayed/copyable user-run `sudo pacman -R ancs-bridge` instructions are
+explicitly permitted by the 2026-10-17 removal decision. The plugin opens only
+a plain terminal and never executes the package transaction or acquires
+privileges. Do not use recursive removal flags or `--noconfirm` in that instruction.
 
 Retain operational metadata only. Notification title/body/app/payload must never
 enter plugin logs, retained state, files, setup/test UI, or rendered diagnostics.
@@ -255,6 +260,7 @@ daemon API after the daemon package is available.
 
 - [Source-only daemon and API boundary](decisions/20260822-ADR-daemon-boundary.md)
 - [Verified daemon-owned cleanup](decisions/20260829-ADR-verified-teardown.md)
+- [User-run narrow package removal](decisions/20261017-PDR-manual-package-removal.md)
 - [Zen Handoff migration](decisions/20260930-ADR-zen-handoff.md)
 - [Zen Handoff workflow update](decisions/20261009-ADR-zen-handoff-update.md)
 - [Build the daemon from a reviewed local PKGBUILD](decisions/20261016-ADR-local-pkgbld-install.md)

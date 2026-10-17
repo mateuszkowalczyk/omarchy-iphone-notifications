@@ -158,7 +158,9 @@ Opening it shows a short non-technical confirmation:
 - **Remove device:** daemon cleanup and Linux-side bond removal, keeping the
   installed daemon package.
 - **Remove device & service:** the same cleanup, then visible-terminal package
-  removal only after verified cleanup.
+  removal guidance only after verified cleanup. Open a plain terminal and offer
+  copyable `sudo pacman -R ancs-bridge`; the user reviews and runs it manually,
+  with normal pacman transaction confirmation.
 - **Cancel:** return without changing system state.
 
 Both confirmed choices use `ancs-bridge teardown --forget-device` and verify
@@ -224,5 +226,6 @@ complete matrix passes.
 - [Guided setup and permission handoff](decisions/20260828-PDR-guided-setup.md)
 - [Narrow missing-pairing reset](decisions/20260828-PDR-missing-pairing-reset.md)
 - [Secondary confirmed removal](decisions/20260829-PDR-integration-removal.md)
+- [User-run narrow package removal](decisions/20261017-PDR-manual-package-removal.md)
 - [Two-line waiting guidance](decisions/20260925-PDR-waiting-bluetooth-guidance.md)
 - [Build the daemon from a reviewed local PKGBUILD](decisions/20261016-ADR-local-pkgbld-install.md)
