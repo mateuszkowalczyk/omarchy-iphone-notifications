@@ -73,10 +73,53 @@ test("both modes teardown before verification; only package mode launches once a
     c.root.reconcileRemoval()
     assert.equal(c.root.removalStep, "complete")
     assert.equal(c.launches.length, mode ? 1 : 0)
-    if (mode) assert.deepEqual(c.launches[0], Commands.REMOVE_TERMINAL_ARGV)
+    if (mode) assert.deepEqual(c.launches[0], ["omarchy", "launch", "terminal"])
     c.root.reconcileRemoval()
     assert.equal(c.launches.length, mode ? 1 : 0)
   }
+})
+
+test("actual panel action copies only the approved instruction after verified package-mode cleanup", () => {
+  const panel = fs.readFileSync(path.join(__dirname, "../Panel.qml"), "utf8")
+  for (const mode of [false, true]) {
+    const c = controller()
+    const launches = []
+    const root = { bridgeService: c.root, removalMode: true, removalActionIndex: 0,
+      cancelRemoval() {}, closeRemoval() {} }
+    Object.defineProperties(root, {
+      removalVisible: { get: () => root.removalMode && c.root.removalActive },
+      removalStep: { get: () => c.root.removalStep },
+      removalPackageReady: { get: () => vm.runInContext(packageReady, ctx) }
+    })
+    const packageReady = panel.match(/readonly property bool removalPackageReady: ([\s\S]*?)(?=\n  (?:readonly |property |\n))/)[1]
+    const ctx = vm.createContext({ root, Commands, Quickshell: {
+      execDetached(argv) { launches.push(Array.from(argv)) }
+    } })
+    const start = panel.indexOf("  function activateRemovalAction(")
+    vm.runInContext(panel.slice(start, panel.indexOf("\n  }", start) + 4), ctx)
+    c.root.beginRemoval()
+    assert.equal(root.removalPackageReady, false)
+    c.root.confirmRemoval(mode)
+    ctx.activateRemovalAction()
+    assert.equal(launches.length, 0)
+    c.removalProcess.running = false
+    c.root.handleRemovalExit(0)
+    ctx.activateRemovalAction()
+    assert.equal(launches.length, 0)
+    cleaned(c)
+    c.root.reconcileRemoval()
+    assert.equal(root.removalPackageReady, mode)
+    ctx.activateRemovalAction()
+    if (mode) {
+      assert.deepEqual(launches, [["wl-copy", "sudo pacman -R ancs-bridge"]])
+      assert.equal(c.root.removalActive, true)
+      root.removalActionIndex = 1
+      ctx.activateRemovalAction()
+    } else assert.equal(launches.length, 0)
+    assert.equal(c.root.removalActive, false)
+  }
+  assert.match(panel, /text: root\.removalPackageReady \? Commands\.REMOVE_INSTRUCTIONS : ""/)
+  assert.match(panel, /visible: root\.removalPackageReady\s+text: "Copy command"/)
 })
 
 test("failure, invalid verification and bounded timeout block package removal; retry retains mode", () => {

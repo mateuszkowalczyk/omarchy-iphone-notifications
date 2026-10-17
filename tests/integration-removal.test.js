@@ -59,7 +59,8 @@ test("uses fixed removal commands and privacy-safe copy", () => {
   assert.deepEqual(Commands.daemon("teardown"), ["ancs-bridge", "teardown"])
   assert.deepEqual(Commands.daemon("teardown", { forgetDevice: true }), ["ancs-bridge", "teardown", "--forget-device"])
   assert.deepEqual(Commands.REMOVE_TERMINAL_ARGV,
-    ["omarchy", "launch", "terminal", "omarchy", "pkg", "drop", "ancs-bridge"])
+    ["omarchy", "launch", "terminal"])
+  assert.equal(Commands.REMOVE_INSTRUCTIONS, "sudo pacman -R ancs-bridge")
 
   const copy = [
     IntegrationRemoval.stepMessage("confirm"),
@@ -73,7 +74,7 @@ test("uses fixed removal commands and privacy-safe copy", () => {
   assert.match(copy, /pairing were removed/)
   assert.match(copy, /forget “omarchy” in iPhone Settings → Bluetooth/)
   assert.match(copy, /ancs-bridge remains installed/)
-  assert.match(copy, /Finish removing ancs-bridge in the package terminal/)
+  assert.match(copy, /Copy, review and run the command below/)
   assert.match(copy, /Package removal is not verified here/)
   assert.match(copy, /plugin remains installed/)
   assert.doesNotMatch(copy, /notification title|notification body|app name|payload|stderr|JSON/i)
