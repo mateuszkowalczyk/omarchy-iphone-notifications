@@ -721,3 +721,101 @@ visible-terminal/manual package removal remain outstanding. Reviewer should
 assess the correction before Coordinator arranges candidate installation and
 baseline refresh; no independent PASS, acceptance waiver, merge or release
 approval is claimed.
+
+## Corrected live candidate and refreshed baseline — 2026-10-29
+
+Reviewer comment `6501004261` assessed the complete diff through `f42c576`
+without material implementation findings, but did **not** return final PASS.
+Coordinator comment `6501028509` then authorized exact corrected-candidate
+establishment and plugin-only recreation, with no removal or daemon restart.
+
+The installed clone was clean at `ce99fa1`. The generic Omarchy update command
+fetches origin HEAD rather than accepting a revision, so it was not used.
+Fetched only exact reviewed object `f42c576570af1602db99c881c178e44a37f897de`
+from the existing local origin, verified ancestry, and used this pinned procedure:
+
+1. Preserved shell.json outside the plugin directory at
+   `/tmp/opencode/issue8-corrected-candidate-e82g6ats/shell.json.before`.
+   Verified exactly one simple plugin entry at right-section index 6, no custom
+   inline settings or additional reference requiring an overwrite.
+2. Ran `omarchy plugin disable mateuszkowalczyk.iphone-notifications` and
+   verified no target reference remained in shell.json. This supported lifecycle
+   path removes the service even with `keepLoaded:true`, unlike rescan retention.
+3. In the existing installed clone, ran
+   `git merge --ff-only f42c576570af1602db99c881c178e44a37f897de` and
+   `omarchy plugin validate` successfully. No reset, replacement clone, moving
+   branch update, user-change discard or unrelated-plugin update was used.
+4. Ran `omarchy plugin enable mateuszkowalczyk.iphone-notifications --section right --index 6`.
+   Final shell.json is byte-identical to its backup; discovery reports enabled.
+   Installed Git HEAD is exactly `f42c576570af1602db99c881c178e44a37f897de`,
+   clean, with application files identical to that assessed revision. Only Panel's
+   Cancel call changes application behavior relative to the prior installation.
+
+The original private baseline was preserved unmodified. Fresh captures before
+and after installation validate READY and match its selected exact-device,
+other-device, audio-file, package-file, service, WirePlumber and shell-config
+invariants. Refreshed **post-establishment** comparison snapshot:
+`/tmp/opencode/issue8-device-only-baseline-59xQQH/baseline.json`, captured
+**2026-10-29 15:35:11 UTC**, mode **0600** inside a **0700** directory.
+The original `/tmp/opencode/issue8-device-only-baseline-zOZAsq/baseline.json`
+and pre-establishment `/tmp/opencode/issue8-device-only-baseline-Gu8khD/baseline.json`
+remain available privately. The existing capture helper was run in-memory with
+only its expected plugin revision changed to the exact corrected pin; no
+identity-bearing output or helper modification was published.
+
+Post-establishment metadata:
+
+- API **1 / 0.1.0**; validated fresh **ready**, configured, connected,
+  services resolved, ANCS available/subscribed, null reason/error codes.
+- Exact configured BlueZ device remains paired/bonded/trusted/connected and
+  services-resolved; two other device identity fingerprints and bond/trust flags
+  unchanged. Both owned rules match the pinned daemon's canonical contents;
+  four unrelated audio files retain their hashes/modes. Config and enablement
+  link exist without reading config contents. No cleanup has happened.
+- Package remains **ancs-bridge 0.1.0-2**, binary/unit package-owned,
+  **11 files / 0 altered**. Binary/unit/license hashes unchanged. Human-built
+  artifact SHA-256 remains
+  `4dffd0ec6fe1cf33f6646c6ae8d1d1d36ea9b47ff023a6541713021a90001df2`;
+  daemon source baseline remains `c4544e0`, not upgraded.
+- Bridge remains active/running/enabled, no drop-ins, PID **572102**,
+  active-enter monotonic **26026556034**, NRestarts **0**. WirePlumber remains
+  active/running, PID **571880**, active-enter monotonic **26023016326**,
+  NRestarts **0**. All lifecycle values unchanged across plugin recreation.
+  Original shell PID **2310** remains present; no shell restart was used.
+
+These observations establish disk provenance and the supported plugin-only
+recreation procedure, not a direct QObject-identity snapshot or visual/physical
+acceptance. Existing IPC still lacks live model inspection. No new operator
+result, root-cause proof or complete acceptance is inferred. No setup, teardown,
+service/audio control, pairing, package transaction, diagnostic endpoint or
+privileged action was performed. No new source implementation was needed.
+
+### Next operator gate through Coordinator
+
+The staged device-only sequence above is now ready on the corrected candidate;
+the earlier correction-scoping pause is superseded. Coordinator should first
+have the operator open the widget and confirm **READY**, then test confirmation
+navigation and **Cancel** using Enter and Space in separate openings, plus
+confirmation Escape and focus restoration. Do not activate either destructive
+choice until these safe checks succeed; stop/report any discrepancy without
+reset/re-pair/restart workarounds. No cleanup or terminal should occur on Cancel.
+
+Then deliberately choose **Remove device**, not **Remove device & service**.
+If progress is visible, close/reopen once to check truthful shared progress;
+otherwise report completed-state reopen only. On completion inspect Linux bond,
+package-retained, iPhone Forget “omarchy” and separate-plugin guidance; no package
+terminal/instruction should appear. Report screens, keyboard/focus/reopen results
+and post-cleanup AirPods playback/microphone; follow iPhone-side forgetting, but
+do not start second setup or remove the package yet. On error, preserve state
+and report fixed wording without ad hoc retries/deletion. A fresh Builder pass
+must privately compare the refreshed baseline against exact bond absence, owned
+rules removed, other bonds/files preserved, validated unconfigured/inactive/
+disabled state, healthy WirePlumber and retained intact package.
+
+Fresh automated checks: **50/50 Node tests**, `qmllint Panel.qml Service.qml`,
+`git diff --check` and complete base-to-head whitespace check passed. These are
+source checks, not physical Cancel/navigation/focus/reopen acceptance. Return
+Coordinator / blocked for those operator results and device-only UI execution.
+Both configured-removal modes, post-cleanup audio checks, visible-terminal/manual
+package removal and independent final Reviewer PASS remain outstanding. No merge,
+release approval or acceptance waiver is implied.
