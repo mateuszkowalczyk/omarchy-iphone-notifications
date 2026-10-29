@@ -132,3 +132,56 @@ the active unmanaged installation, and coordinate operator availability before
 continuing. No files were overwritten, teardown invoked, or package transaction
 started. Preflight details and the resource request are recorded in
 [issue #8](https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/8#issuecomment-6498684819).
+
+## Authorized unmanaged-installation preparation — 2026-10-29
+
+Coordinator's [explicit cleanup authorization](https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/8#issuecomment-6499322530)
+limited this pass to supported teardown as `mk@omarchy`, verification, and a
+return to Coordinator. It did not authorize agents to remove installation files
+or install the reviewed package/plugin. The human confirmed iPhone and AirPods
+availability through Coordinator; playback/microphone restoration is not yet
+operator-confirmed.
+
+Before teardown, both exact paths were rechecked as root-owned regular files,
+unowned by pacman, with the previously recorded hashes:
+
+- `/usr/bin/ancs-bridge`: mode 0755, SHA-256
+  `daaa4a9187a7f42b6b28da60c9c286db8e96cefae0ed32e65f9311f470648f28`.
+- `/usr/lib/systemd/user/ancs-bridge.service`: mode 0644, SHA-256
+  `0d0f3e22894804c35e4f4c5b1e39552905736a4e430238a7127289fab780ba93`.
+
+The loaded unit had no drop-ins, was active/enabled, and executed the identified
+binary with `daemon`. Configuration existed. Two bridge-named audio rules and
+four other audio files were present. No configuration, notification content,
+device names, or addresses are included in this evidence.
+
+Executed `/usr/bin/ancs-bridge teardown --forget-device` as `mk`, without sudo:
+exit **0**, empty stdout/stderr. Immediate verification established:
+
+- `ancs-bridge status`: exit 0; validated with the candidate's
+  `Contract.parseStatus`, state `unconfigured`, `stale: false`, no device identity,
+  disconnected and unsubscribed. Raw status was not printed or saved.
+- Booted user manager: `is-active ancs-bridge.service` = `inactive` (exit 3),
+  `is-enabled ancs-bridge.service` = `disabled` (exit 1).
+- Configuration and the prior enablement symlink are absent. Both prior
+  bridge-named rules are absent; all four other audio files retain their original
+  SHA-256 content hashes. No direct configuration/bond/rule/link deletion occurred.
+- `is-active wireplumber.service` = `active` (exit 0).
+- Both installation files remain present with unchanged hashes. No privileged
+  removal, package transaction, plugin configuration change, or installation ran.
+
+The daemon reported successful exact-device bond cleanup; no separate BlueZ
+bond inventory comparison was captured, so that is not an independent bond
+verification claim. Active WirePlumber and removed rules do not prove AirPods
+playback/microphone restoration. Coordinator must obtain that operator check
+before proceeding with the human-run removal of exactly the two unmanaged files
+and subsequent user-manager reload. On audio failure, stop and investigate rather
+than forcing removal. Recheck file identity/ownership immediately before the
+human's privileged step, since these observations are point-in-time.
+
+Fresh checks: `node --test tests/*.test.js` **49/49 passed**;
+`qmllint Panel.qml Service.qml` and `git diff --check` passed. Implementation
+remains candidate `2622915`; this is preparation evidence only, **not** either
+plugin removal-mode acceptance, reviewed-package removal acceptance, physical
+keyboard/focus acceptance, or independent review PASS. Those checks remain
+outstanding until the exact package/plugin candidate is established.
