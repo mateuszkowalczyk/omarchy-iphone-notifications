@@ -185,3 +185,99 @@ remains candidate `2622915`; this is preparation evidence only, **not** either
 plugin removal-mode acceptance, reviewed-package removal acceptance, physical
 keyboard/focus acceptance, or independent review PASS. Those checks remain
 outstanding until the exact package/plugin candidate is established.
+
+## Reviewed-package and plugin preparation — 2026-10-29
+
+The [latest Coordinator handoff](https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/8#issuecomment-6499611437)
+records human completion of the approved unmanaged two-file removal, AirPods
+working after the requested playback/microphone check, and iPhone-side forgetting.
+These are preparation/operator reports, not candidate acceptance. This pass
+independently rechecked binary/unit absence, user-unit `LoadState=not-found` /
+`ActiveState=inactive`, and active WirePlumber before package preparation.
+
+### Exact public build inputs prepared
+
+Fresh public clone at `/tmp/opencode/issue8-approved-package-build-20261029`,
+detached at recipe `9063449e9d0da31df9b5c4860308d8ffcbaebd85`:
+
+- Reviewed PKGBUILD and `.SRCINFO`: package `ancs-bridge 0.1.0-2`, exact source
+  `c4544e07060245f939f0a2fc0dbe18de10be2ba4`; no hook or implicit service start.
+- `bash -n PKGBUILD` and generated `makepkg --printsrcinfo` comparison passed.
+- `makepkg --verifysource` downloaded the pinned archive and passed its checksum:
+  `df3361c020b40c9650f2f3b3d24afc7df79b95a5da5963cc1c258dfa47150183`.
+- PKGBUILD SHA-256:
+  `a4c414f09fbcf4952ce4085833a8659063fa822b2a56ef6b9aae50e524ac9adb`.
+- `.SRCINFO` SHA-256:
+  `b1bf8822c5274b49c5c5c8b71bea6e4323f2290ac3b653b5558f24310932550b`.
+- Installed `base-devel`, git, pkgconf, less, gcc, make and fakeroot are present.
+  Mise supplies working cargo/rustc 1.98.1, but `pacman -T cargo pkgconf bluez dbus
+  wireplumber` reports **cargo** unsatisfied. Neither Arch rust nor rustup package
+  is installed. Do not bypass dependency checking: the human's normal syncdeps
+  interaction must resolve the pacman provider and review any proposed changes.
+- No build/package artifact was created in this pass; no installation, privilege
+  acquisition or package transaction was executed. The earlier disposable artifact
+  hash is not a predicted hash for a future local build.
+
+Coordinator's next concrete operator step is to run the following separately in
+a visible terminal, stopping on any mismatch/error:
+
+```sh
+cd /tmp/opencode/issue8-approved-package-build-20261029
+git rev-parse HEAD
+less PKGBUILD
+```
+
+The revision must equal the recipe pin above. After reviewing the entire recipe
+and accepting it, quit less with **q**, then manually run:
+
+```sh
+makepkg --syncdeps --install
+```
+
+Run as `mk`, not root. Review dependency/provider selection and pacman installation
+confirmation; do not use `--nodeps`, `--noconfirm` or overwrite flags. Stop and
+report unexpected conflicts or unrelated changes. This is the existing approved
+installation interaction, not a request for another blanket authorization.
+After operator completion, a fresh Builder context must record the actual artifact
+hash/contents and pacman ownership of binary/unit, validate API/status, and confirm
+installation did not enable/start production before proceeding with guided setup.
+
+### Candidate plugin installed using supported commands
+
+Loaded the Omarchy customization skill/plugin guide and inspected the installed
+`omarchy plugin add` / `enable` implementations. The old plugin path was only a
+symlink to a non-plugin parent directory. Preserved that symlink (not its target)
+and an exact shell.json snapshot in
+`/tmp/opencode/issue8-plugin-preinstall-backup-20261029/`; no parent source files
+were edited. An initial cross-filesystem rename failed without moving the link;
+the supported add refused the still-existing path without replacing it. A
+subsequent cross-filesystem-preserving move saved the symlink successfully.
+
+After an issue comment coordinating reload/widget/Bluetooth-policy effects, ran:
+
+```sh
+omarchy plugin add file:///home/mk/Work/omarchy-iphone-notifications/builder-complex --yes
+omarchy-shell shell rescanPlugins
+omarchy plugin enable mateuszkowalczyk.iphone-notifications
+```
+
+The user plugin is now a clean Git clone at
+`~/.config/omarchy/plugins/mateuszkowalczyk.iphone-notifications`, exact revision
+`ce99fa1973861b0a30802273b5ec103272c25a24`. Its `Panel.qml`, `Service.qml`, `lib/`
+and manifest have no difference from implementation candidate `2622915`.
+`omarchy plugin validate` passed. The existing bar layout already referenced its
+ID, and shell.json remains byte-identical to the backup. Explicit enable returned
+success; the discovery list reports enabled, with `active: false` (also reported
+for built-in widgets). This does **not** prove panel instantiation, visual health,
+or operator acceptance: Coordinator must confirm widget visibility/opening and
+physical keyboard/focus behavior. No shell-wide restart or other plugin changes
+were performed. Do not use a generic plugin update to move this frozen candidate.
+
+Daemon/package remain absent, production remains not-found/inactive, and
+WirePlumber remains active. No pairing/setup/teardown was initiated in this pass.
+Candidate configured setup, both removal modes, booted cleanup/audio-policy and
+AirPods checks, physical keys/focus/reopen, and visible manual package removal
+remain **not run**, pending the human-reviewed package installation and live UI
+interaction through Coordinator. Automated checks freshly passed: **49/49** Node
+tests, QML lint and whitespace check. No implementation change, independent PASS,
+merge permission or release approval is implied.
