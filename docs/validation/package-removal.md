@@ -678,3 +678,46 @@ all acceptance remain required.
 Fresh validation after recording this baseline: **49/49 Node tests passed**;
 `qmllint Panel.qml Service.qml` and `git diff --check` passed. The separate inert
 Cancel reproduction above still demonstrates a gap in those passing tests.
+
+## 2026-10-29 — Scoped keyboard Cancel correction, pending independent assessment
+
+Coordinator authorized the local correction in issue #8 comment
+`6500845304`, without authorizing a live candidate update or consuming the
+configured baseline. Confirmation Cancel activation now calls the existing
+Panel `closeRemoval()` path, as mouse Cancel and Escape already do. No daemon,
+pin, cleanup gate, removal mode or product behavior changed.
+
+The regression harness now extracts and attaches both actual Panel methods
+(`activateRemovalAction` and `closeRemoval`) instead of supplying artificial
+Panel cancellation/close stubs. It uses the actual extracted Service cancellation
+controller with inert process/launch objects. Activating confirmation index 2
+exits removal, resets selection, preserves the configured status object and
+active/enabled service state, and starts no teardown, service control, terminal
+or clipboard operation. The existing package-copy test uses the same real-method
+harness, so it no longer invents the missing Panel method.
+
+Red/green evidence: before changing Panel, the new targeted test failed with
+`TypeError: root.cancelRemoval is not a function` (6 other targeted tests passed).
+After the one-line correction, fresh `node --test tests/*.test.js` passed
+**50/50**; `qmllint Panel.qml Service.qml`, `git diff --check` and the complete
+base-to-head whitespace check passed. This is inert source-method execution and
+lint, not live QML instantiation or physical Enter/Space/focus acceptance. No
+corrected-candidate live smoke/reload or host lifecycle operation ran in this pass.
+
+The installed frozen candidate remains intentionally untouched at `ce99fa1`
+(application `2622915`); this correction exists only on the task branch pending
+independent assessment of the **complete PR #15 diff**. The private baseline at
+`/tmp/opencode/issue8-device-only-baseline-zOZAsq/baseline.json` still exists;
+this pass neither read its contents nor modified it. Recheck its freshness after
+Coordinator explicitly establishes the corrected live candidate. No pairing,
+teardown, package transaction, shell/daemon restart, plugin reload or user
+configuration edit was performed.
+
+Prior operator reports establish only READY, configured AirPods playback and
+microphone, Tab/Shift+Tab navigation and Escape closure on the old candidate.
+Both configured removal modes, exact-device bond/audio cleanup and preservation,
+post-cleanup audio, corrected physical Cancel/focus/reopen checks, and actual
+visible-terminal/manual package removal remain outstanding. Reviewer should
+assess the correction before Coordinator arranges candidate installation and
+baseline refresh; no independent PASS, acceptance waiver, merge or release
+approval is claimed.

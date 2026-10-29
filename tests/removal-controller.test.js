@@ -54,6 +54,48 @@ function teardown(c, mode) {
   c.root.handleRemovalExit(0)
 }
 
+function panelController(c) {
+  const panel = fs.readFileSync(path.join(__dirname, "../Panel.qml"), "utf8")
+  const launches = []
+  const root = { bridgeService: c.root, removalMode: true, removalActionIndex: 0 }
+  const ctx = vm.createContext({ root, Commands, Quickshell: {
+    execDetached(argv) { launches.push(Array.from(argv)) }
+  } })
+  const packageReady = panel.match(/readonly property bool removalPackageReady: ([\s\S]*?)(?=\n  (?:readonly |property |\n))/)[1]
+  Object.defineProperties(root, {
+    removalVisible: { get: () => root.removalMode && c.root.removalActive },
+    removalStep: { get: () => c.root.removalStep },
+    removalPackageReady: { get: () => vm.runInContext(packageReady, ctx) }
+  })
+  for (const name of ["activateRemovalAction", "closeRemoval"]) {
+    const start = panel.indexOf(`  function ${name}(`)
+    assert.notEqual(start, -1)
+    vm.runInContext(panel.slice(start, panel.indexOf("\n  }", start) + 4), ctx)
+    root[name] = ctx[name]
+  }
+  return { root, launches }
+}
+
+test("confirmation Cancel activation resolves actual panel close method without changing configured state", () => {
+  const c = controller()
+  const panel = panelController(c)
+  const status = c.root.status
+  assert.equal(c.root.beginRemoval(), true)
+  panel.root.removalActionIndex = 2
+  panel.root.activateRemovalAction()
+  assert.equal(panel.root.removalMode, false)
+  assert.equal(panel.root.removalActionIndex, 0)
+  assert.equal(c.root.removalActive, false)
+  assert.equal(c.root.removalStep, "idle")
+  assert.equal(c.root.status, status)
+  assert.equal(c.root.serviceState, "active")
+  assert.equal(c.root.serviceEnabledState, "enabled")
+  assert.equal(c.removalProcess.running, false)
+  assert.equal(c.serviceControlProcess.running, false)
+  assert.equal(c.launches.length, 0)
+  assert.equal(panel.launches.length, 0)
+})
+
 test("both modes teardown before verification; only package mode launches once after cleanup", () => {
   for (const mode of [false, true]) {
     const c = controller()
@@ -83,38 +125,25 @@ test("actual panel action copies only the approved instruction after verified pa
   const panel = fs.readFileSync(path.join(__dirname, "../Panel.qml"), "utf8")
   for (const mode of [false, true]) {
     const c = controller()
-    const launches = []
-    const root = { bridgeService: c.root, removalMode: true, removalActionIndex: 0,
-      cancelRemoval() {}, closeRemoval() {} }
-    Object.defineProperties(root, {
-      removalVisible: { get: () => root.removalMode && c.root.removalActive },
-      removalStep: { get: () => c.root.removalStep },
-      removalPackageReady: { get: () => vm.runInContext(packageReady, ctx) }
-    })
-    const packageReady = panel.match(/readonly property bool removalPackageReady: ([\s\S]*?)(?=\n  (?:readonly |property |\n))/)[1]
-    const ctx = vm.createContext({ root, Commands, Quickshell: {
-      execDetached(argv) { launches.push(Array.from(argv)) }
-    } })
-    const start = panel.indexOf("  function activateRemovalAction(")
-    vm.runInContext(panel.slice(start, panel.indexOf("\n  }", start) + 4), ctx)
+    const { root, launches } = panelController(c)
     c.root.beginRemoval()
     assert.equal(root.removalPackageReady, false)
     c.root.confirmRemoval(mode)
-    ctx.activateRemovalAction()
+    root.activateRemovalAction()
     assert.equal(launches.length, 0)
     c.removalProcess.running = false
     c.root.handleRemovalExit(0)
-    ctx.activateRemovalAction()
+    root.activateRemovalAction()
     assert.equal(launches.length, 0)
     cleaned(c)
     c.root.reconcileRemoval()
     assert.equal(root.removalPackageReady, mode)
-    ctx.activateRemovalAction()
+    root.activateRemovalAction()
     if (mode) {
       assert.deepEqual(launches, [["wl-copy", "sudo pacman -R ancs-bridge"]])
       assert.equal(c.root.removalActive, true)
       root.removalActionIndex = 1
-      ctx.activateRemovalAction()
+      root.activateRemovalAction()
     } else assert.equal(launches.length, 0)
     assert.equal(c.root.removalActive, false)
   }

@@ -113,7 +113,7 @@ Panel {
     if (root.removalStep === "confirm") {
       if (root.removalActionIndex === 0) removal.confirmRemoval(false)
       else if (root.removalActionIndex === 1) removal.confirmRemoval(true)
-      else root.cancelRemoval()
+      else root.closeRemoval()
     } else if (root.removalStep === "error") {
       if (root.removalActionIndex === 0) removal.retryRemoval()
       else root.closeRemoval()
