@@ -99,3 +99,36 @@ real Tab/Shift+Tab/arrow/Enter/Space/Escape and focus restoration, and panel
 close/reopen. No device or booted disposable desktop was available; host mutation
 was explicitly not authorized. Do not substitute fixtures or unconfigured
 teardown for those checks. Issue #13 still owns the pre-release daemon update.
+
+## Authorized host preflight — 2026-10-29
+
+Coordinator recorded human authorization for the described #8 sequence on
+`mk@omarchy` in issue #8. This supersedes the earlier lack of host authorization,
+but does not waive exact-candidate, operator, or hardware acceptance requirements.
+Preflight against PR #15 candidate
+`2622915d3b79e6ff6f0bf72fb56fb2fc8bc1233e` found:
+
+- `pacman -Q ancs-bridge`: package not found. Neither `/usr/bin/ancs-bridge`
+  nor `/usr/lib/systemd/user/ancs-bridge.service` is package-owned.
+- The user unit is active/enabled and executes `/usr/bin/ancs-bridge daemon`.
+  Both the on-disk and running executable have SHA-256
+  `daaa4a9187a7f42b6b28da60c9c286db8e96cefae0ed32e65f9311f470648f28`.
+  Version reports API 1 / 0.1.0; this alone does not establish source provenance.
+- The installed plugin symlink targets
+  `/home/mk/Work/omarchy-iphone-notifications`, not the task checkout. That target
+  is not a Git checkout and has no root `manifest.json`, `Panel.qml`, or
+  `Service.qml`. A symlink is not evidence of a loaded exact-candidate plugin.
+- Environment: Omarchy `4.5.0rc2-1`, Quickshell `0.3.2.r7.g2b4501a-1`, BlueZ
+  `5.87-2`, WirePlumber `0.5.18-1`; WirePlumber user service is active.
+- Fresh Node tests: **49/49 passed**; `qmllint Panel.qml Service.qml` and
+  `git diff --check`: passed.
+
+No host state was changed. Both configured-removal modes, booted cleanup
+verification, actual manual package transaction, physical keyboard/focus/panel
+reopen, and audio/AirPods checks remain **not run**. AirPods/operator readiness
+was not independently confirmed. Coordinator must establish the exact plugin
+candidate and approved pacman-managed package, resolve replacement/provenance of
+the active unmanaged installation, and coordinate operator availability before
+continuing. No files were overwritten, teardown invoked, or package transaction
+started. Preflight details and the resource request are recorded in
+[issue #8](https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/8#issuecomment-6498684819).
