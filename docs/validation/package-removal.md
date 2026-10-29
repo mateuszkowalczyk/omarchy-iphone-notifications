@@ -281,3 +281,59 @@ remain **not run**, pending the human-reviewed package installation and live UI
 interaction through Coordinator. Automated checks freshly passed: **49/49** Node
 tests, QML lint and whitespace check. No implementation change, independent PASS,
 merge permission or release approval is implied.
+
+## Human-built package verification — 2026-10-29
+
+After the human reported completing `makepkg --syncdeps --install`, a fresh
+Builder pass verified the resulting package read-only. Task checkout was
+`643322ee70eb8c0258a245308118eb3850a90aa2`; the installed plugin remains clean at
+`ce99fa1973861b0a30802273b5ec103272c25a24`, with application files identical to
+`2622915`. No plugin update, package transaction or lifecycle command was run by
+this verification pass.
+
+- Prepared public recipe checkout remains at
+  `9063449e9d0da31df9b5c4860308d8ffcbaebd85`, with unchanged tracked inputs and
+  the previously recorded PKGBUILD/.SRCINFO hashes. Source archive SHA-256 remains
+  `df3361c020b40c9650f2f3b3d24afc7df79b95a5da5963cc1c258dfa47150183`;
+  all **78** regular source archive files match the extracted build-tree files.
+  Source remains pinned to `c4544e07060245f939f0a2fc0dbe18de10be2ba4`.
+- Actual local artifact:
+  `/tmp/opencode/issue8-approved-package-build-20261029/ancs-bridge-0.1.0-2-x86_64.pkg.tar.zst`,
+  SHA-256 `4dffd0ec6fe1cf33f6646c6ae8d1d1d36ea9b47ff023a6541713021a90001df2`.
+  This is a new human-built artifact, not the historical disposable artifact.
+  Package contents comprise package metadata, executable, user unit and MIT
+  license; no package install script is present. `.PKGINFO` identifies
+  `ancs-bridge 0.1.0-2`, x86_64, dependencies bluez/dbus/wireplumber.
+- Pacman reports `ancs-bridge 0.1.0-2` and owns both executable and user unit.
+  `pacman -Qkk ancs-bridge`: **11 files, 0 altered**. Installed executable,
+  user unit and license bytes equal their corresponding artifact entries.
+  Installed binary SHA-256:
+  `073d96153dfcee775ded11ca24f02576b58511cef8139a471770b0fc0267600e`.
+  Arch package `rust 1:1.99.1-1` is now installed. This is local-build provenance
+  evidence, not an independent reproducible-build attestation.
+- Installed `version` returns API **1**, version **0.1.0**. `status` exits 0 and
+  passes candidate `Contract.parseStatus`: `unconfigured`, `stale: false`,
+  disconnected/unsubscribed, no device address. Raw status was not printed/saved.
+- Booted user manager currently reports loaded unit at the package-owned path,
+  no drop-ins, **inactive / disabled**. WirePlumber is **active**. These are
+  point-in-time setup-preflight observations, not post-removal acceptance or a
+  guarantee about the operator's subsequent wizard state.
+
+Coordinator reports the widget and Start setup panel were visible to the human,
+and supplied the full wizard sequence while this pass ran. No resulting screen,
+setup completion, READY or candidate AirPods result has yet been reported.
+Do not launch competing setup/service commands or require another Start setup
+click if the wizard is already active. Coordinator's next step is to collect the
+current screen/outcome of that existing flow: proceed only through its displayed
+preparation/Continue, iPhone Bluetooth selection, matching passkey (iPhone Pair
+first, then desktop confirmation), Allow and explicit permission confirmation.
+Stop on errors/mismatch and at READY; do not start removal yet. Obtain AirPods
+playback/microphone results during configured operation and physical keyboard/
+focus/close-reopen observations before scheduling device-only removal, then a
+second guided setup and package-mode removal with the human-run narrow command.
+
+Fresh Node validation: **49/49 passed**; `qmllint Panel.qml Service.qml` and
+`git diff --check` passed. Both configured removal modes, their booted cleanup/
+bond/audio verification, full physical UI acceptance and actual visible-terminal
+manual package removal remain outstanding. Return to Coordinator for operator
+results; eventual complete delivery still requires independent Reviewer PASS.
