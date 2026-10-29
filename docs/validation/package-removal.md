@@ -548,3 +548,133 @@ audio cleanup evidence, candidate AirPods checks, full physical keyboard/focus/
 reopen acceptance and actual visible-terminal/manual package removal remain
 outstanding. Return to Coordinator / blocked for the operator observation; this
 bounded experiment is not independent PASS, merge permission or release approval.
+
+## Configured device-only baseline and keyboard Cancel gate — 2026-10-29
+
+Coordinator comment `6500666143` records the human's explicit observations:
+panel **READY**, working AirPods playback and microphone, Tab/Shift+Tab moving
+panel focus, and Escape closing it. These are operator-reported configured
+checks, not exhaustive keyboard/accessibility/audio acceptance or proof of the
+retained-model hypothesis. The same comment authorizes only a read-only baseline
+and proposed operator sequence before device-only removal, not implementation or
+agent-triggered teardown.
+
+At **2026-10-29 15:21:02 UTC**, the bounded baseline pass found:
+
+- Installed plugin remains clean/frozen `ce99fa1`, application `2622915`; task
+  evidence head entering the pass is `9b87c7b`. API/version remains **1 / 0.1.0**,
+  with the previously verified `c4544e0` daemon/package baseline unchanged.
+- Candidate `Contract.parseStatus` validates **ready**, stale false, configured,
+  connected, services resolved, ANCS available/subscribed, null reason/error
+  codes. Raw status and notification fields were neither emitted nor saved.
+- Read-only BlueZ `GetManagedObjects` inspection matches exactly one device to
+  the validated configured address: **Paired, Bonded, Trusted, Connected, and
+  ServicesResolved all true**. There are two other observed device objects;
+  their identity fingerprints and paired/bonded/trusted flags were captured
+  privately for comparison, without retaining their names or raw object data.
+  This is a before-removal observation, not evidence that any bond was removed.
+- Both expected daemon-owned WirePlumber rules exist, and their bytes match
+  `AudioRule::new` in the pinned source: the configured exact-device suppression
+  rule and the output-only Bluetooth role rule. Four other regular audio files
+  have private content hashes/modes for preservation checks. No rule was changed.
+- Configuration and service enablement link exist; configuration contents were
+  not read. Booted bridge user unit is loaded, active/running and enabled,
+  package-owned, without drop-ins; MainPID **572102**, active-enter monotonic
+  **26026556034**, NRestarts **0**. WirePlumber is active/running, MainPID
+  **571880**, active-enter monotonic **26023016326**, NRestarts **0**.
+- Pacman identifies **ancs-bridge 0.1.0-2**, owns binary/unit and reports
+  **11 files, 0 altered**. Binary, unit and license match entries in the actual
+  human-built artifact; artifact SHA-256 remains
+  `4dffd0ec6fe1cf33f6646c6ae8d1d1d36ea9b47ff023a6541713021a90001df2`.
+
+The minimal private comparison snapshot is
+`/tmp/opencode/issue8-device-only-baseline-zOZAsq/baseline.json`, mode **0600**
+inside a **0700** directory owned by the current user. It contains the configured
+address/object path only for exact-device comparison, sanitized lifecycle state,
+audio file hashes/paths, other-device identity fingerprints/bond flags, package
+file/artifact hashes and shell-config hash; no notification data, passkeys, raw
+status/configuration, or raw BlueZ output. The capture helper is
+`/tmp/opencode/issue8-device-only-baseline.cjs`. Do not publish snapshot contents
+or address-bearing rule paths. These local temporary files are not repository
+artifacts; the next context must verify they still exist and recheck candidate/
+baseline freshness before relying on them. They cannot substitute for after-state
+checks or operator results.
+
+### Newly identified gate: keyboard activation of Cancel
+
+While inspecting the exact UI sequence, `Panel.qml:116` was found to call
+`root.cancelRemoval()` from `activateRemovalAction()` when confirmation selection
+is Cancel. **Panel has no `cancelRemoval` method.** Its actual `closeRemoval()`
+method calls the service's `cancelRemoval()` during confirmation and resets
+panel removal state. The mouse Cancel handler and Escape already use
+`closeRemoval()`. Tab/arrow selection followed by Enter/Space takes the broken
+activation path instead.
+
+An inert Node/VM extraction of `activateRemovalAction()` from the frozen installed
+source, with confirmation state and action index 2, reproduces
+`TypeError: root.cancelRemoval is not a function`. No live UI action or teardown
+was invoked. This is a confirmed source/method-resolution error, **not** an
+operator-observed cancellation failure. The existing actual-panel test in
+`tests/removal-controller.test.js` supplies an artificial `cancelRemoval()` stub
+on its synthetic root, masking the absent real Panel method; the passing suite
+therefore does not disprove this finding.
+
+Proposed narrowly scoped correction for Coordinator to route, **not implemented
+in this phase**: route confirmation Cancel activation through the existing
+`closeRemoval()` method, and add a regression executing the real panel activation
+and close methods with only the real service cancellation boundary stubbed.
+Assert confirmation exits without any teardown/package launch and preserves
+configured state. Revalidate tests/QML and obtain physical confirmation navigation,
+Cancel and focus checks on an explicitly established corrected candidate before
+destructive acceptance. Do not silently update the installed frozen candidate,
+restart shell/daemon, or repeat pairing to address this UI defect.
+
+### Staged operator sequence for Coordinator
+
+**Pause before removal:** Coordinator must first scope/route the Cancel correction
+or explicitly resolve how validation proceeds with the finding. No new operator
+result or mutation is requested by this baseline pass. After that gate and fresh
+baseline/candidate checks, the intended device-only sequence is:
+
+1. Open the existing READY widget. Focus/hover the small configured-device-row
+   icon; check its `Remove integration` label/tooltip. Open confirmation and
+   verify **Remove device**, **Remove device & service**, **Cancel** are visible.
+2. Without activating either destructive choice, use Tab/Shift+Tab and Left/Right
+   to inspect selection, then activate **Cancel** with Enter/Space on the corrected
+   candidate. Expect the same configured dashboard, no cleanup or terminal. Check
+   Escape separately while in confirmation, and focus restoration on panel close.
+   Stop/report any unexpected behavior; do not compensate with setup/reset.
+3. Open confirmation again; deliberately choose **Remove device only** (the
+   button text is **Remove device**, not **Remove device & service**). This begins
+   supported cleanup and may restart WirePlumber; no cancellation is possible
+   after confirmation. Do not use standalone CLI teardown, toggle services or
+   run a package command alongside it.
+4. If progress is visible, close the panel once with Escape and reopen via the
+   widget. Expect truthful **Removing integration** / **Checking cleanup** or
+   **Integration removed**, not reset/lost progress. If cleanup finishes too
+   quickly, report that only completed-state reopen was observed; do not repeat
+   setup/removal merely to manufacture an in-flight result.
+5. On completion, verify the package-retained, Linux-pairing-removed, iPhone
+   **Forget “omarchy”**, and plugin-still-installed guidance. No package terminal
+   or copyable package-removal command should appear in device-only mode. Leave
+   the completion screen available for observation. On error, record fixed UI
+   wording and stop; do not retry/delete anything ad hoc.
+6. Report exact screen/outcome, physical navigation/Cancel/focus/reopen results,
+   whether any terminal appeared, and AirPods playback/microphone after cleanup
+   (audio may briefly interrupt). Forget “omarchy” on the iPhone as guided, but
+   **do not start the second setup or remove the package yet**. A fresh Builder
+   pass must compare the private baseline against validated unconfigured status,
+   inactive/disabled booted service, exact-device bond absence, both owned audio
+   rules absent, other bond/audio preservation, active WirePlumber and retained
+   intact package. Active WirePlumber alone does not prove audio restoration.
+
+No setup, teardown, package operation, Bluetooth/service/audio mutation, plugin
+reload or user configuration edit was performed by this phase. Both configured
+removal modes, their cleanup evidence, full physical UI acceptance and actual
+visible-terminal/manual package removal remain outstanding. Return to Coordinator
+/ blocked for the narrow correction-scoping gate; independent Reviewer PASS and
+all acceptance remain required.
+
+Fresh validation after recording this baseline: **49/49 Node tests passed**;
+`qmllint Panel.qml Service.qml` and `git diff --check` passed. The separate inert
+Cancel reproduction above still demonstrates a gap in those passing tests.
