@@ -380,3 +380,105 @@ This pass leaves all prior removal, physical interaction and audio acceptance
 gates outstanding. Backend READY alone is not candidate UI acceptance or an
 independent PASS; no application, daemon, configuration or host lifecycle state
 was changed by this diagnostic pass.
+
+## Bounded UI-coordination diagnosis — 2026-10-29
+
+Coordinator subsequently recorded the operator's persistent Start setup/bar
+setup-required display after repeated panel reopen and a reported All set screen
+(issue comment `6500114397`). This pass was authorized for read-only diagnosis,
+not implementation or a live reload. Task/evidence head entering the pass was
+`4fe119a`; the clean installed clone remains frozen at `ce99fa1`, application
+`2622915`. No source/configuration changes were applied to that installed clone.
+
+Fresh live observations:
+
+- Candidate `Contract.parseStatus` again accepts **ready**, fresh, configured,
+  connected, services resolved, ANCS available/subscribed, null reason/error codes.
+  User service remains **active/enabled**; WirePlumber remains **active**.
+  Only the allowlisted summary was emitted, not raw status or device identity.
+- The long-running Omarchy shell is PID 2310, launched 2026-10-28 10:47:49,
+  before candidate installation. Installed Omarchy is `4.5.0rc2-1` (installed
+  2026-10-28 10:46:05); Quickshell is `0.3.2.r7.g2b4501a-1`. The running
+  shell executable's bytes equal the installed Quickshell executable.
+- Live plugin discovery reports this plugin enabled; its `active:false` field
+  is also false for ordinary built-in widgets and is not service/model proof.
+  Live IPC discovery exposes only open/close/show/hide/toggle for the candidate,
+  not its service, compact model or wizard properties. No QML debugging option
+  was present at shell launch. No inspection endpoint was added or bypassed.
+- Shell and agent HOME, XDG_CONFIG_HOME, XDG_RUNTIME_DIR and session-bus
+  environment agree. Although PATH differs, shell PATH resolves `ancs-bridge`
+  only to the verified package binary (SHA-256
+  `073d96153dfcee775ded11ca24f02576b58511cef8139a471770b0fc0267600e`)
+  and systemctl only to `/usr/bin/systemctl`. No alternate daemon shim was found
+  in that PATH. These are environment checks, not direct live model inspection.
+- A bounded final-1000-line Quickshell log scan emitted only candidate
+  file/line/error-class counts; no matching candidate diagnostics were found.
+  No raw logs were printed or saved by the scan; absence in that bounded tail
+  does not prove absence of earlier errors.
+
+Compatibility/code observations:
+
+- Current host `PluginShellApi.qml:30-32` supports `serviceFor`; the normal
+  scoped API's `_serviceLookup` delegates to the owning plugin's service
+  (`shell.qml:640-642`). Candidate `Panel.qml:42-45` resolves that service and
+  derives Dashboard models; `Service.qml:550-714` polls and validates status.
+  Null service maps to UNAVAILABLE, not SETUP REQUIRED. The displayed setup
+  action alone is insufficient to identify which live property is stale.
+- Importantly, disk provenance is **not** proof of the exact in-memory service
+  revision. Host `shell.qml:992-1007` reuses existing service instances on rescan;
+  `1053-1072` preserves `keepLoaded` services across plugin reload. This plugin
+  sets `keepLoaded:true`. A retained pre-install service is therefore a concrete
+  possible explanation that must be tested, **not a confirmed root cause**.
+  Neither repeated panel reopen nor a filesystem revision check establishes
+  that the frozen candidate Service.qml is the object currently being consumed.
+
+Separate safety-limited reproduction (not the actual live panel/model):
+
+- Prepared temporary copies under
+  `/tmp/opencode/issue8-ui-diagnosis-pLhBHs`, with command-boundary guards allowing
+  only version/status and systemd is-active/is-enabled; setup, teardown,
+  service control/enable and Bluetooth power commands instead return fixed
+  `/usr/bin/false`. No workflow actions or clipboard/package operations ran.
+- A standalone Quickshell model probe consumed the real read-only backend and
+  produced runtime state ready, uiState ready, compact READY, active service and
+  refreshing false. A separate closed native Panel instance using the installed
+  host PluginShellApi resolved that probe service and reported READY with
+  setupEntryAvailable false. In that isolated model only, assigning a synthetic
+  unconfigured state then restoring ready updated both the panel's compact state
+  and setup-entry flag correctly. This does not reproduce the live disagreement
+  and does not validate real service registration/history, physical UI or focus.
+- Offscreen model probing worked, but native Panel offscreen loading lacked a
+  PanelWindow backend. The native closed-panel probe therefore used a separate
+  Wayland connection, never opening its panel. Minimal synthetic bar properties
+  caused undefined style warnings; a portal registration warning also occurred.
+  These limitations preclude presenting the probe as complete shell/UI QA.
+  An initial probe used an unavailable quit method and was stopped by the tool
+  timeout; subsequent probes used Qt.quit and exited. The live shell was not
+  restarted or killed.
+
+**Root cause remains unconfirmed within the current no-change/no-reload gate.**
+The basic candidate parser/model/binding chain works in a separate process, but
+the actual live service's runtimeState/uiState/status freshness, refresh flags,
+and the actual panel's resolved service/compact state are not observable through
+its existing read-only IPC. Do not turn the retained-service hypothesis into a
+fix, repeat pairing, or infer a new daemon defect from this evidence.
+
+Coordinator next decision: authorize a narrowly scoped metadata-only live-model
+diagnostic or controlled plugin-instance recreation experiment, explicitly
+accounting for keepLoaded retention and the risk that a reload removes the
+original symptom. Capture only service-present, runtimeState/uiState, compact
+status/setup-entry flag, availability/compatibility, active/enabled booleans,
+refresh completion flags/line count, setup step and fixed error codes; exclude
+phone identity, raw status, notification timestamps/content, passkeys and logs.
+Any temporary instrumentation/reload requires a new scoped handoff: none was
+performed here. If a real model/lookup/refresh defect is established, scope its
+minimal correction and regression/live validation separately before implementing.
+No persistent public diagnostic API, behavior change or daemon upgrade is
+proposed. Continue preserving the configured backend; no setup/teardown or
+service/shell restart is needed to unblock a read-only evidence decision.
+
+Fresh validation: **49/49 Node tests passed**; `qmllint Panel.qml Service.qml`
+and `git diff --check` passed. Both configured removal-mode acceptance passes,
+candidate audio/AirPods checks, physical keyboard/focus/close-reopen acceptance
+and real visible-terminal/manual package removal remain outstanding. This
+diagnostic result is not independent PASS, merge permission or release approval.
