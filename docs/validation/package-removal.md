@@ -482,3 +482,69 @@ and `git diff --check` passed. Both configured removal-mode acceptance passes,
 candidate audio/AirPods checks, physical keyboard/focus/close-reopen acceptance
 and real visible-terminal/manual package removal remain outstanding. This
 diagnostic result is not independent PASS, merge permission or release approval.
+
+## Authorized plugin-only recreation experiment — 2026-10-29
+
+Coordinator recorded human approval in issue comment `6500373159` for recreation
+of only this plugin instance, with a briefly hidden/reopened widget. No full shell
+or daemon restart, pairing/teardown, source change or diagnostic endpoint was
+authorized. Task evidence head entering this pass was `b79ceb9`; the installed
+clone remained clean/frozen at `ce99fa1`, application `2622915`.
+
+The supported host procedure does not require a shell restart:
+
+- `omarchy plugin disable` calls `setPluginEnabled`; `PluginRegistry.qml:494-588`
+  removes this third-party plugin's configuration reference and emits
+  `pluginsChanged`. Host `shell.qml:1021-1035` destroys/removes disabled services
+  regardless of `keepLoaded`. This differs from rescan's retained-service path.
+- `omarchy plugin enable` calls `enablePlugin`; re-enabling the reference invokes
+  ordinary service creation through `_syncServices`/`ensureService`. Configuration
+  changes do not call the broad plugin reload path. No packaged source was edited.
+- Inspection found exactly one simple entry `{id: ...}` at right-section index 6,
+  with no inline custom settings or duplicate top-level plugin reference. Before
+  mutation, preserved `shell.json` at
+  `/tmp/opencode/issue8-plugin-recreation-nnp5639h/shell.json.before`.
+
+Executed only these supported plugin lifecycle operations:
+
+```sh
+omarchy plugin disable mateuszkowalczyk.iphone-notifications
+omarchy plugin enable mateuszkowalczyk.iphone-notifications --section right --index 6
+```
+
+Between operations, live discovery reported enabled false and on-disk config
+had no target bar/top-level reference. Afterward discovery reported enabled true;
+`active:false` remains the host's bar-option field, not a service-state result.
+Final `shell.json` is both semantically and byte-for-byte identical to its
+pre-experiment snapshot (SHA-256
+`d3b0f44939cba6dd1c92fc994c97688821bee4a8fa4457e48f3b47b4d5970255`).
+Installed plugin revision and clean Git state remain unchanged. No generic
+rescan/update, shell restart, manual configuration rewrite or source edit ran.
+
+Before and after, candidate `Contract.parseStatus` accepted **ready**, stale false,
+configured, connected, services resolved, ANCS available/subscribed, null
+reason/error codes. Only that allowlisted summary was emitted; raw status/device
+identity was not printed or saved. Booted user service remained loaded,
+active/running and enabled, MainPID **572102**, active-enter monotonic timestamp
+**26026556034**, NRestarts **0**, unchanged across the experiment. WirePlumber
+remained active and shell PID **2310** remained present. Before the experiment,
+`pacman -Qkk ancs-bridge` again reported **11 files, 0 altered**. No daemon,
+pairing, package or audio-policy command was executed by this pass.
+
+**Operator icon/panel observation is the next gate.** No existing IPC exposes the
+live model; the disabled/enabled discovery/config observations and inspected host
+lifecycle establish the supported recreation procedure, not a captured old/new
+QObject identity or rendered result. Coordinator should ask the human to open
+the recreated widget once and report its compact status, whether Start setup is
+still offered, and the bar icon. Do not click Start setup, toggle/restart services,
+repeat pairing, or remove anything while reporting. If the discrepancy disappears,
+record that outcome without claiming the retained pre-install model was proven
+as root cause. If it persists, preserve state and scope further diagnosis
+separately. Obtain configured-candidate AirPods playback/microphone results too.
+
+Fresh validation: **49/49 Node tests passed**; `qmllint Panel.qml Service.qml`
+and `git diff --check` passed. Both configured removal modes, exact-device bond/
+audio cleanup evidence, candidate AirPods checks, full physical keyboard/focus/
+reopen acceptance and actual visible-terminal/manual package removal remain
+outstanding. Return to Coordinator / blocked for the operator observation; this
+bounded experiment is not independent PASS, merge permission or release approval.
