@@ -337,3 +337,46 @@ Fresh Node validation: **49/49 passed**; `qmllint Panel.qml Service.qml` and
 bond/audio verification, full physical UI acceptance and actual visible-terminal
 manual package removal remain outstanding. Return to Coordinator for operator
 results; eventual complete delivery still requires independent Reviewer PASS.
+
+## Bounded post-setup diagnosis — 2026-10-29
+
+After the operator reported pairing completed but Start setup still appeared,
+Coordinator authorized read-only diagnosis only. Task evidence head was
+`b82eb99`; installed plugin remained clean/frozen at `ce99fa1` (application
+`2622915`). `pacman -Qkk ancs-bridge` still reported **11 files, 0 altered**;
+the verified package/source baseline above was not changed.
+
+At the diagnostic observation, `ancs-bridge status` exited 0 and passed the
+candidate `Contract.parseStatus`: **ready**, stale false, device identity
+present, connected, services resolved, ANCS available and subscribed, with
+null reason/error codes and a runtime PID present. Only this allowlisted
+summary was emitted; raw status and device identity were not printed/saved.
+Configuration and the user-service enablement link exist (contents not read).
+The booted user manager reports loaded, active/running, enabled, Result=success,
+ExecMainStatus=0, package unit path and no drop-ins. Its active-enter timestamp
+is 2026-10-29 15:49:50 CET. No user-owned `ancs-bridge setup` process was found
+in the point-in-time process inventory. WirePlumber is active.
+
+These facts establish configured backend readiness at observation, not merely
+a bond, and do not support a persistent backend-unconfigured or failed-start
+diagnosis. They do **not** establish which screen the human currently sees,
+the historical desktop permission click, or a confirmed UI refresh defect.
+Source inspection shows enable/start is gated by setup completion plus desktop
+permission confirmation; that is a code invariant, not captured live in-memory
+wizard evidence. No generic runtime inspection endpoint was added, no raw
+journal/setup output was collected, and no state-changing command was run.
+
+Coordinator next step: ask whether Start setup is **still** visible, obtain the
+exact compact status, and ask whether the operator saw All set and explicitly
+confirmed notification permission on desktop. Close/reopen the existing panel
+once and report its status/action; opening already invokes the ordinary refresh.
+Do not click Start setup again, toggle/restart services, reset, remove, unpair,
+or restart the shell to conceal the observation. Request AirPods playback and
+microphone results separately. If the stale setup entry persists despite fresh
+backend readiness, preserve state and route a bounded UI-coordination diagnosis
+or correction authorization rather than assuming pairing failed.
+
+This pass leaves all prior removal, physical interaction and audio acceptance
+gates outstanding. Backend READY alone is not candidate UI acceptance or an
+independent PASS; no application, daemon, configuration or host lifecycle state
+was changed by this diagnostic pass.
