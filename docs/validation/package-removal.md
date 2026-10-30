@@ -819,3 +819,127 @@ Coordinator / blocked for those operator results and device-only UI execution.
 Both configured-removal modes, post-cleanup audio checks, visible-terminal/manual
 package removal and independent final Reviewer PASS remain outstanding. No merge,
 release approval or acceptance waiver is implied.
+
+## Partial device-only removal / stale progress diagnosis — 2026-10-30
+
+Coordinator comment `6519134675` records the operator's persistent **Removing
+integration / Removing the bridge and its system changes…** screen after several
+panel close/reopens, and authorizes a bounded read-only diagnosis only. It does
+not report successful Cancel/navigation checks or cleanup completion. This pass
+did not initiate/interrupt teardown, recreate/reload the plugin, restart anything,
+change pairing/files/configuration, or run a package transaction.
+
+### Observed backend state, not successful removal
+
+At **09:10:14 UTC**, process metadata inspection found **no ancs-bridge process**
+(daemon, setup or teardown), no bridge control PID/job, and no pending user-manager
+jobs. A second argv-basename/process scan at approximately **09:12 UTC** confirmed
+no bridge process or relevant systemctl cleanup process. Shell PID **2310** is
+still present. Thus there is no observed teardown still running to wait for or
+terminate; an earlier exit/interruption and its exit code were not captured.
+
+Booted user-manager observations:
+
+- Bridge: **loaded, inactive/dead, disabled**, MainPID/ControlPID **0**, Result
+  success, NRestarts **0**, no pending job. Its configured stop timeout is **90s**,
+  but that is a unit-stop bound, not a plugin teardown/verification deadline.
+- WirePlumber: **active/running**, PID **1248268**, Result success, NRestarts **0**,
+  no pending job. Metadata-only systemd journal classification places bridge stop
+  at **09:06:24.516–.549 UTC** and WirePlumber stop/restart at
+  **09:06:24.565–.639 UTC**. These timestamps establish lifecycle changes, not
+  the exact teardown start/exit or proof of audio acceptance. More than five
+  minutes had elapsed since those changes by the repeated comparison.
+
+Read-only comparisons at **09:10:50** and **09:11:42 UTC** used the preserved
+private post-establishment baseline
+`/tmp/opencode/issue8-device-only-baseline-59xQQH/baseline.json`
+(captured **2026-10-29 15:35:11 UTC**). No snapshot contents, device addresses,
+names, address-bearing rule paths or raw status/configuration were published:
+
+- Candidate `Contract.parseStatus` accepts **error**, stale **true**, configured
+  **true**, reason **daemon-not-running**, null lastErrorCode; disconnected,
+  unresolved, ANCS unavailable/unsubscribed. This is **not unconfigured**.
+- Exactly one BlueZ device still matches the baseline's configured identity and
+  object path. It remains **Paired/Bonded/Trusted true**, Connected true and
+  ServicesResolved false. The Linux-side bond has **not** been removed.
+- Both canonical owned audio rules are now absent. All **four unrelated audio
+  files** retain their baseline hashes/modes; the directory contains only those
+  four entries. Both other-device identity fingerprints and paired/bonded/trusted
+  flags remain unchanged.
+- Configuration still exists (contents not read); enablement link is absent.
+  This is partial cleanup, not verified completion. Pinned daemon
+  `src/teardown.rs:78–109` stops/disables, removes audio policy, attempts exact bond
+  cleanup, then removes configuration only without failures. The observations
+  are consistent with an incomplete/failed/interrupted later phase, but do not
+  prove which failure occurred or why the process ended.
+- Package **ancs-bridge 0.1.0-2** remains installed, integrity **11 files / 0
+  altered**, with binary/unit/license hashes unchanged from baseline. Installed
+  plugin remains clean/frozen **f42c576570af1602db99c881c178e44a37f897de**;
+  shell.json hash is unchanged. Daemon pin remains **c4544e0**.
+
+### Source findings and observability limits
+
+`Service.qml:398–405,448–486,737–740,836–841` sets **cleaning** before launch,
+and enters **verifying/error only through the exit handler**. The five-check
+limit applies after successful exit enters verifying; the one-second removal
+timer only requests refresh. There is **no cleaning-stage deadline or
+process/state reconciliation fallback**. A hung process, failed launch or lost
+exit transition is not bounded by the advertised verification attempt limit.
+The precise cause of this live event is **not established** by that source gap.
+
+An inert VM extraction of the actual installed begin/confirm/exit/reconcile
+methods confirms: simulating absence of the process without delivering its exit
+handler, then calling reconciliation **100 times**, leaves cleaning and zero
+verification attempts. Explicit nonzero exit delivery instead produces the fixed
+teardown-failed error. No real teardown/UI ran. Existing tests explicitly deliver
+exit callbacks, so their passing result does not cover lost-exit/cleaning timeout.
+
+Existing live IPC exposes panel lifecycle, not shared removal/process properties.
+Therefore the operator's progress is stale relative to observed process/backend
+state, but this pass cannot locate it in the actual Service versus Panel object,
+prove an exit-signal failure, or recover a historical exit code. A bounded
+metadata-only scan of the final 1000 shell log lines and the since-08:45 UTC
+shell journal found no target-plugin exception/source location explaining the
+event. Unrelated diagnostics were not treated as this plugin's failure. Raw
+messages/stderr/notification content were neither emitted nor saved.
+
+`lib/IntegrationRemoval.js:11` uses **Removing the bridge and its system
+changes…** for both modes. This is ambiguous in device-only mode, which retains
+the package. Proposed clarification for Coordinator scoping: describe removal of
+pairing/configuration/audio policy, stopping/disabling the service and retaining
+the installed package, without changing either mode's behavior. No copy or other
+application implementation was changed in this diagnostic phase.
+
+### Concrete next gate for Coordinator
+
+1. Keep the partial state and frozen candidate; do **not** retry removal/setup,
+   toggle/restart services, recreate the plugin or run a package command merely
+   to clear the screen. No active teardown was found to terminate. Obtain the
+   operator's **current** exact screen and post-interruption AirPods playback/
+   microphone results; active WirePlumber alone proves neither audio path.
+2. Scope a narrowly allowlisted live-model/process diagnostic if feasible without
+   discarding the original instance: service presence, removal active/step/mode/
+   fixed error/check count, process running/PID, refresh flags, sanitized status
+   and inactive/disabled state. No raw stderr/status, identity, passkeys or
+   notification data. If this host requires source reload/recreation to expose
+   that information, disclose that it loses the original in-memory evidence;
+   obtain explicit scope before doing so rather than claiming a read-only probe.
+3. Scope the cleaning-stage lifecycle/deadline gap and mode-accurate progress copy
+   for correction, with real QML Process success/failure/start-failure coverage,
+   not only manually invoked exit callbacks. Preserve exclusion/no package launch
+   during incomplete cleanup; a timeout must not enable a competing retry while
+   a process may still run. Do not choose process-kill/recovery semantics silently.
+4. Only through a scoped follow-up, arrange supported exact-device cleanup/retry
+   and verification of the retained bond/configuration; no direct deletion or
+   automatic package transaction. Final cleanup, both removal-mode acceptance,
+   physical interaction/focus/reopen, post-cleanup AirPods and visible-terminal/
+   manual package removal remain incomplete. Complete result still needs an
+   independent Reviewer PASS; no acceptance waiver, merge or release approval.
+
+Fresh validation: **50/50 Node tests passed**; `qmllint Panel.qml Service.qml`,
+`git diff --check` and complete intended-base-to-working-tree whitespace check
+passed. These source checks do not override the failed live acceptance. The only
+repository change is this evidence; the private baseline is preserved unmodified.
+Local comparison helper: `/tmp/opencode/issue8-removal-diagnosis.cjs` (read-only,
+sanitized output; not a durable repository artifact). Return Coordinator /
+blocked as requested by the diagnostic handoff.
