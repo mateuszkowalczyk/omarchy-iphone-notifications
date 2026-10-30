@@ -1101,3 +1101,95 @@ privileged/package operation or baseline modification occurred. Return
 remains failed/incomplete, despite the newly recorded keyboard/AirPods results;
 both fully verified modes, remaining physical focus/reopen checks, actual manual
 package transaction and final independent Reviewer PASS are still required.
+
+## Single monitored public recovery — 2026-10-30
+
+Coordinator comment `6519508470` explicitly authorized **one** supported teardown
+as mk after fresh preflight, separately from plugin corrections/acceptance. This
+supersedes only the recovery authorization gate above; the proposed copy and
+robustness changes were **not** implemented or installed in this pass.
+
+### Preflight and exact execution
+
+At **09:33:02–09:33:49 UTC**, read-only checks reconfirmed:
+
+- User **mk**, installed plugin clean/exact
+  **f42c576570af1602db99c881c178e44a37f897de**, no user changes overwritten.
+- Private baseline `/tmp/opencode/issue8-device-only-baseline-59xQQH/baseline.json`
+  remains preserved (0600 inside its private directory), captured
+  **2026-10-29 15:35:11 UTC**. Current sanitized configured identity matches the
+  baseline exactly. No identity or raw status/configuration was emitted/saved.
+- Retained bond/configuration, absent owned rules/enablement link and unchanged
+  unrelated device/audio fingerprints match the previously diagnosed partial
+  state. Bridge is loaded/inactive/dead/disabled, MainPID/ControlPID 0, no job;
+  no bridge or related systemctl process is present.
+- Package **ancs-bridge 0.1.0-2** owns binary/unit; integrity **11 files / 0
+  altered**. Binary/unit/license hashes and the actual human-built artifact match
+  baseline (artifact SHA-256
+  `4dffd0ec6fe1cf33f6646c6ae8d1d1d36ea9b47ff023a6541713021a90001df2`).
+  Approved daemon source pin remains **c4544e0**.
+- WirePlumber is active/running, PID **1248268**, active-enter monotonic
+  **46108383500**, NRestarts 0, no job.
+
+Ran exactly **`/usr/bin/ancs-bridge teardown --forget-device` once as mk**, without
+sudo, from **09:33:49.152 UTC** to **09:33:51.020 UTC**. Child PID **1317010**,
+numeric exit **0**, elapsed **1.867 seconds**, no terminating signal. Stdout was
+discarded; stderr was streamed through fixed in-memory service/audio/bond/BlueZ/
+DBus error-pattern classification and discarded, not retained as arbitrary text.
+**No allowlisted error category matched**; this is not a claim that stderr was
+empty or a recovered per-phase success trace. Only fixed sanitized outcome
+metadata was saved. A private exclusive invocation marker prevents accidentally
+rerunning the local monitor. No automatic retry, kill or restart was used.
+
+### Independently checked backend outcome
+
+At **09:34:08 UTC**, comparison with the preserved baseline established:
+
+- `Contract.parseStatus` validates **unconfigured**, stale **false**, no configured
+  identity, disconnected/unresolved/unsubscribed, null reason/error codes.
+- Exact configured BlueZ device count **0** and baseline object path **absent**:
+  the previously retained Linux bond is now absent.
+- Configuration, enablement link and both owned audio rules are **absent**.
+  Both other-device identity fingerprints and paired/bonded/trusted flags are
+  unchanged. All **four unrelated audio files** retain their hashes/modes; there
+  are exactly four remaining directory entries.
+- Bridge remains **loaded/inactive/dead/disabled**, MainPID/ControlPID 0, no job,
+  no competing bridge/related systemctl process. Unit Result success is not used
+  as a substitute for the separately captured teardown exit.
+- WirePlumber remains **active/running**, with the same PID, active-enter
+  monotonic and restart count as preflight. This retry needed no observed
+  WirePlumber restart; active state alone is **not audio acceptance**.
+- Package remains **ancs-bridge 0.1.0-2**, **11 files / 0 altered**, with all three
+  baseline package-file hashes unchanged. No package transaction occurred.
+- Installed plugin stays clean/frozen **f42c576**; shell.json matches baseline
+  and original shell PID **2310** remains present. No plugin/UI/source change,
+  recreation or shell/daemon restart was performed. Baseline was not rewritten.
+
+This establishes successful **public CLI recovery/backend cleanup**, not a pass
+for the failed plugin device-only operation. It does **not** recover the original
+failure cause, historical exit/timing or prove a particular BlueZ timeout. A
+successful retry is not evidence that no daemon defect exists.
+
+### Coordinator next gate and remaining scope
+
+Obtain **post-recovery AirPods playback and microphone** results and the current
+panel screen, with **no Retry/Back/setup/package action yet**. The previously
+reported working AirPods result predates this recovery. The original plugin
+error screen may remain because externally run cleanup does not deliver that
+Process's success callback; its current screen is not observed by this pass.
+Do not infer UI completion from backend cleanup or press Retry to clear it.
+
+Then scope truthful progress/failure copy and bounded process-lifecycle hardening
+separately, with inert real-QML Process checks and independent complete-diff
+assessment before installing any correction. Arrange safe UI continuation and
+repeat failed configured-mode acceptance on an explicitly established candidate;
+both fully verified plugin modes, remaining focus/reopen checks, operator audio,
+actual visible-terminal/manual package transaction and final independent Reviewer
+PASS remain required. No package-removal step is requested by this handoff.
+No acceptance waiver, merge or release approval is implied.
+
+Fresh automated validation: **50/50 Node tests passed**;
+`qmllint Panel.qml Service.qml`, `git diff --check` and complete intended-base
+whitespace check passed. Repository changes are this metadata-only evidence file;
+the explicitly authorized public recovery above is the only host mutation.
+Return **Coordinator / blocked** for the operator check and next scoped work.
