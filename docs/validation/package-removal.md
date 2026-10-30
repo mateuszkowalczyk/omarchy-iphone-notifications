@@ -1193,3 +1193,76 @@ Fresh automated validation: **50/50 Node tests passed**;
 whitespace check passed. Repository changes are this metadata-only evidence file;
 the explicitly authorized public recovery above is the only host mutation.
 Return **Coordinator / blocked** for the operator check and next scoped work.
+
+## Narrow copy and removal-process hardening — 2026-10-30
+
+Coordinator comment `6519678016` authorizes this source-only correction, not a
+live candidate update or another cleanup. Operator evidence in that comment and
+`6519700094` confirms **post-recovery AirPods playback and microphone work**;
+Back dismissed the prior failed operation to **SETUP REQUIRED / Start setup**,
+toggle off, no configured-device row. These are Coordinator-recorded operator
+observations, not a new Builder UI/audio test or successful plugin removal.
+
+### Delivered correction
+
+- Device-only progress describes iPhone pairing/integration-settings cleanup and
+  stopping notification forwarding, explicitly retaining installed ancs-bridge.
+  Package-mode progress says the package stays installed until verified cleanup
+  and the separate manual package step. Failure warns of partial pairing/settings
+  effects and says this operation has not removed ancs-bridge; no rollback claim.
+- A removal-only one-second monitor handles Quickshell's failed-start path:
+  `runningChanged` is deferred until `started`/`exited` handlers settle; no started
+  event plus no Process running becomes fixed **teardown-start-failed**, never
+  verification or success. The repeating timer also covers absence of a start
+  notification. No daemon output is needed for this classification.
+- After **30 seconds**, cleaning changes to **Cleanup taking longer**, with fixed
+  partial-effects/wait/do-not-start-another-cleanup guidance and mode-specific
+  package retention. This is a **progress-notice deadline**, not a claimed daemon
+  timeout or a process termination deadline. Cleanup remains busy/exclusive, even
+  if Process is absent without a recorded exit and backend metadata looks clean.
+  A running or unknown-exit operation cannot expose competing Retry/Back/setup,
+  infer success, auto-retry or kill a child. Panel close/reopen still uses the
+  same shared cleaning state. There is intentionally no forced terminal deadline
+  for a child that may still be running under the approved no-kill policy.
+- A late normal zero exit clears overdue copy and enters the original bounded
+  backend verification. Nonzero or abnormal exit is fixed failure; duplicate or
+  out-of-stage exit callbacks cannot re-enter verification/launch a terminal.
+  Retry resets the monitor/operational metadata while preserving package mode.
+  Back additionally rejects a still-running child. Existing validated
+  unconfigured/inactive/disabled package gates remain unchanged.
+- Retained metadata is only local start/elapsed milliseconds, started flag,
+  numeric exit code/status and existing fixed codes. Removal's unused stderr
+  collector is removed: no stdout/stderr parser or raw output retention. No new
+  diagnostic IPC, persistent schema, daemon API or pin change.
+
+### Fresh inert validation and remaining gates
+
+`node --test tests/*.test.js`: **64/64 passed, zero skipped**, including ten real
+Quickshell Process cases (both modes × normal success, nonzero, missing executable,
+overdue/late success and overdue/late failure). `qmllint Panel.qml Service.qml`,
+`git diff --check` and complete intended-base (`b24ba36`) whitespace checks pass.
+
+`tests/removal-process.test.js` extracts the actual removal properties/methods,
+Process handlers and monitor into a separate offscreen QML harness, never the full
+Service with Bluetooth/polling. Only fixed inert Node/missing-executable argv,
+refresh/terminal spies and shortened timing constants replace external effects.
+Real started/runningChanged/exited signals drive those methods. Its private
+runtime/cache are isolated from the live shell. The test explicitly skips when
+Quickshell is unavailable; it **ran here**, not a mocked signal pass. Actual
+controller regressions separately cover missing-exit exclusivity with a clean
+backend, close/reopen state retention, late/duplicate exits, abnormal exit,
+failed-start retry selection and all operation/package gates. Neither kind of
+test proves physical focus/visual layout or configured hardware teardown.
+
+No live source installation/update, plugin recreation, pairing/setup/teardown,
+package/privileged transaction, shell/service/audio restart, baseline edit or
+other host mutation was performed. Installed candidate stays **f42c576**; private
+comparison baseline stays preserved. The original daemon failure cause remains
+**unknown**; this is robustness/copy hardening, not a demonstrated fix for it.
+
+Route the **complete PR #15 diff**, not only this correction, to independent
+Reviewer **before** any live correction installation. Both fully verified plugin
+removal modes (repeat the failed device-only acceptance), remaining physical
+focus/reopen checks and actual visible-terminal/manual package transaction remain
+outstanding. CLI recovery and post-recovery audio do not substitute for these
+checks. No final PASS, acceptance waiver, merge or release approval is claimed.

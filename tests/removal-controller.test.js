@@ -15,6 +15,7 @@ function controller(launch = () => {}) {
     daemonAvailable: true, apiCompatible: true,
     status: { state: "ready", deviceAddress: "AA:BB:CC:DD:EE:FF", stale: false },
     removalActive: false, removalStep: "idle", removalMaxChecks: 5,
+    removalNoticeAfterMs: 30000,
     setupActive: false, serviceChanging: false, pairingResetActive: false,
     serviceState: "active", serviceEnabledState: "enabled", commandError: "",
     refresh() { this.refreshCalls = (this.refreshCalls || 0) + 1 }
@@ -27,11 +28,12 @@ function controller(launch = () => {}) {
     PairingReset: { eligible: () => true },
     Quickshell: { execDetached(argv) { context.launches.push(Array.from(argv)); launch() } },
     launches: [], removalProcess: { running: false }, serviceControlProcess: { running: false },
-    removalTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } }
+    removalTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } },
+    removalProcessTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } }
   })
   for (const name of ["beginRemoval", "confirmRemoval", "cancelRemoval", "retryRemoval",
     "backFromRemoval", "finishRemoval", "resetRemovalState", "handleRemovalExit",
-    "reconcileRemoval", "beginSetup", "toggleService", "beginPairingReset", "parseVersionResult"]) {
+    "startRemovalMonitor", "checkRemovalProcess", "reconcileRemoval", "beginSetup", "toggleService", "beginPairingReset", "parseVersionResult"]) {
     const start = source.indexOf(`  function ${name}(`)
     assert.notEqual(start, -1)
     const end = source.indexOf("\n  }", start) + 4
@@ -51,7 +53,7 @@ function teardown(c, mode) {
   assert.equal(c.root.beginRemoval(), true)
   assert.equal(c.root.confirmRemoval(mode), true)
   c.removalProcess.running = false
-  c.root.handleRemovalExit(0)
+  c.root.handleRemovalExit(0, 0)
 }
 
 function panelController(c) {
@@ -107,7 +109,7 @@ test("both modes teardown before verification; only package mode launches once a
     assert.equal(c.root.confirmRemoval(!mode), false)
     assert.equal(c.launches.length, 0)
     c.removalProcess.running = false
-    c.root.handleRemovalExit(0)
+    c.root.handleRemovalExit(0, 0)
     c.root.reconcileRemoval()
     assert.equal(c.root.removalStep, "verifying")
     assert.equal(c.launches.length, 0)
@@ -132,7 +134,7 @@ test("actual panel action copies only the approved instruction after verified pa
     root.activateRemovalAction()
     assert.equal(launches.length, 0)
     c.removalProcess.running = false
-    c.root.handleRemovalExit(0)
+    c.root.handleRemovalExit(0, 0)
     root.activateRemovalAction()
     assert.equal(launches.length, 0)
     cleaned(c)
@@ -155,9 +157,11 @@ test("failure, invalid verification and bounded timeout block package removal; r
   for (const mode of [false, true]) {
     for (const failure of ["teardown", "malformed", "active", "enabled", "unknown", "command"]) {
       const c = controller()
-      teardown(c, mode)
+      c.root.beginRemoval()
+      c.root.confirmRemoval(mode)
+      c.removalProcess.running = false
+      c.root.handleRemovalExit(failure === "teardown" ? 1 : 0, 0)
       cleaned(c)
-      if (failure === "teardown") c.root.handleRemovalExit(1)
       if (failure === "malformed") { c.root.status = null; c.root.commandError = "invalid-status-output" }
       if (failure === "active") c.root.serviceState = "active"
       if (failure === "enabled") c.root.serviceEnabledState = "enabled"
@@ -169,7 +173,7 @@ test("failure, invalid verification and bounded timeout block package removal; r
       assert.equal(c.root.retryRemoval(), true)
       assert.equal(c.root.removalRemovePackage, mode)
       c.removalProcess.running = false
-      c.root.handleRemovalExit(0)
+      c.root.handleRemovalExit(0, 0)
       cleaned(c)
       c.root.commandError = ""
       c.root.reconcileRemoval()
@@ -226,5 +230,88 @@ test("terminal exceptions and unobservable package outcomes never undo cleanup o
     assert.match(copy, /separately/)
     assert.equal(c.root.finishRemoval(), true)
     assert.equal(c.root.removalActive, false)
+  }
+})
+
+test("failed start is bounded, retains mode, and can retry only after no child remains", () => {
+  for (const mode of [false, true]) {
+    const c = controller()
+    c.root.beginRemoval()
+    c.root.confirmRemoval(mode)
+    c.removalProcess.running = false // FailedToStart: no started/exited signal.
+    c.root.checkRemovalProcess()
+    assert.equal(c.root.removalStep, "error")
+    assert.equal(c.root.removalErrorCode, "teardown-start-failed")
+    assert.equal(c.removalProcessTimer.running, false)
+    assert.equal(c.launches.length, 0)
+    c.removalProcess.running = true
+    assert.equal(c.root.retryRemoval(), false)
+    assert.equal(c.root.backFromRemoval(), false)
+    c.removalProcess.running = false
+    assert.equal(c.root.retryRemoval(), true)
+    assert.equal(c.root.removalRemovePackage, mode)
+    assert.equal(c.root.removalProcessStarted, false)
+    assert.equal(c.root.removalExitCode, -1)
+  }
+})
+
+test("overdue or missing exit stays exclusive even with clean backend; late exit still verifies", () => {
+  for (const mode of [false, true]) {
+    for (const running of [false, true]) {
+      for (const exitCode of [0, 1]) {
+        const c = controller()
+        const panel = panelController(c)
+        panel.root.close = () => { panel.closed = true }
+        Object.defineProperty(c.root, "removalBusy", { get: () => c.root.removalActive
+          && ["cleaning", "verifying"].includes(c.root.removalStep) })
+        c.root.beginRemoval()
+        c.root.confirmRemoval(mode)
+        c.root.removalProcessStarted = true
+        c.root.removalStartedAtMs = Date.now() - 31000
+        c.removalProcess.running = running
+        cleaned(c) // Missing process + clean backend must not imply success.
+        c.root.checkRemovalProcess()
+        c.root.reconcileRemoval()
+        assert.equal(c.root.removalStep, "cleaning")
+        assert.equal(c.root.removalErrorCode, "teardown-overdue")
+        assert.equal(c.root.retryRemoval(), false)
+        assert.equal(c.root.backFromRemoval(), false)
+        assert.equal(c.root.cancelRemoval(), false)
+        assert.equal(c.root.beginSetup(), false)
+        assert.equal(c.root.toggleService(), false)
+        assert.equal(c.root.beginPairingReset(), false)
+        panel.root.closeRemoval()
+        assert.equal(panel.closed, true)
+        assert.equal(panel.root.removalMode, true)
+        assert.equal(c.root.removalBusy, true)
+        assert.equal(c.launches.length, 0)
+        c.removalProcess.running = false
+        c.root.handleRemovalExit(exitCode, 0)
+        assert.equal(c.root.removalStep, exitCode ? "error" : "verifying")
+        assert.equal(c.removalProcessTimer.running, false)
+        c.root.reconcileRemoval()
+        assert.equal(c.root.removalStep, exitCode ? "error" : "complete")
+        assert.equal(c.launches.length, !exitCode && mode ? 1 : 0)
+        c.root.handleRemovalExit(0, 0) // Duplicate callback cannot relaunch.
+        c.root.reconcileRemoval()
+        assert.equal(c.launches.length, !exitCode && mode ? 1 : 0)
+      }
+    }
+  }
+})
+
+test("abnormal or missing exit status fails closed even with zero numeric exit", () => {
+  for (const status of [1, undefined]) {
+    const c = controller()
+    c.root.beginRemoval()
+    c.root.confirmRemoval(true)
+    c.removalProcess.running = false
+    c.root.handleRemovalExit(0, status)
+    cleaned(c)
+    c.root.reconcileRemoval()
+    assert.equal(c.root.removalStep, "error")
+    assert.equal(c.root.removalExitCode, 0)
+    assert.equal(c.root.removalExitStatus, status === undefined ? -1 : 1)
+    assert.equal(c.launches.length, 0)
   }
 })

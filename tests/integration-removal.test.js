@@ -132,4 +132,25 @@ test("does not retain notification content in removal implementation", () => {
 
   assert.doesNotMatch(source, /PAYLOAD_CANARY/)
   assert.doesNotMatch(source, /notificationTitle|notificationBody|appName|payload/)
+  const serviceSource = fs.readFileSync(path.join(root, "Service.qml"), "utf8")
+  const process = serviceSource.match(/  Process \{\n    id: removalProcess[\s\S]*?\n  \}/)[0]
+  assert.doesNotMatch(process, /StdioCollector|SplitParser|stdout:|stderr:/)
+})
+
+test("progress distinguishes package retention, overdue exclusion and partial failure", () => {
+  for (const mode of [false, true]) {
+    const progress = IntegrationRemoval.stepMessage("cleaning", "", mode)
+    assert.match(progress, /pairing and integration settings/)
+    assert.match(progress, /stopping notification forwarding/)
+    assert.match(progress, /ancs-bridge stays installed/)
+    assert.equal(progress.includes("remove the package separately"), mode)
+    const overdue = IntegrationRemoval.stepMessage("cleaning", "teardown-overdue", mode)
+    assert.match(overdue, /do not start another cleanup/)
+    assert.match(overdue, /settings may already have changed/)
+    assert.equal(IntegrationRemoval.stepTitle("cleaning", "teardown-overdue"), "Cleanup taking longer")
+  }
+  const failure = IntegrationRemoval.stepMessage("error", "teardown-failed")
+  assert.match(failure, /Some pairing or integration settings may already have changed/)
+  assert.doesNotMatch(failure, /Nothing|undo|rolled back|were removed/)
+  assert.match(IntegrationRemoval.stepMessage("error", "teardown-start-failed"), /could not start/)
 })
