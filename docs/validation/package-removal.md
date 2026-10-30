@@ -1266,3 +1266,92 @@ removal modes (repeat the failed device-only acceptance), remaining physical
 focus/reopen checks and actual visible-terminal/manual package transaction remain
 outstanding. CLI recovery and post-recovery audio do not substitute for these
 checks. No final PASS, acceptance waiver, merge or release approval is claimed.
+
+## Assessed process-hardening candidate established — 2026-10-30
+
+Reviewer comment `6519930719` assessed the complete PR through exact
+`462f9054f3058bf98b0bffe54513055121024e2d`, with no material implementation
+finding but no final PASS. Coordinator comment `6519941643` authorized installing
+only this revision with the prior pinned/plugin-only procedure, leaving the
+recovered backend untouched. This pass read the complete issue/PR history,
+repository instructions and relevant accepted decisions; native dependency #7
+is closed/completed. The clean existing task branch was fetched, not merged with
+the default branch.
+
+### Establishment and fresh metadata
+
+- Preflight at **09:57–09:58 UTC** found the clean installed clone at **f42c576**,
+  one simple plugin entry at **right index 6**, no unknown user edits, and the
+  recovered **unconfigured / inactive / disabled** backend with no bridge or
+  related systemctl process/job. The configured bond from the historical private
+  baseline remains absent, as do config, enablement link and both owned rules.
+- Preserved shell.json privately at
+  `/tmp/opencode/issue8-reviewed-candidate-oYurJo/shell.json.before` (0600).
+  Fetched the exact assessed object from the installed clone's existing local
+  origin and verified ancestry. Used supported **disable**, verified no target
+  configuration reference, then **git merge --ff-only
+  462f9054f3058bf98b0bffe54513055121024e2d**, plugin validation, and supported
+  **enable --section right --index 6**. No moving-branch update or broad rescan.
+  Host `_syncServices` removes disabled services even with `keepLoaded:true`;
+  re-enable creates the service without a shell restart.
+- At **09:58:45 UTC**, installed HEAD is exactly **462f905**, clean; shell.json
+  is **byte-identical** to the preserved copy. Discovery reports enabled (its
+  `active:false` field is not a visual or live-model identity observation).
+  Original shell PID **2310** remains present. The installed candidate stays
+  frozen at the assessed revision, not subsequent evidence-only branch heads.
+- Validated status remains **unconfigured**, stale false, no configured identity,
+  disconnected/unresolved/unsubscribed, null reason/error codes. Bridge remains
+  loaded/inactive/dead/disabled, MainPID/ControlPID 0, no job, NRestarts 0.
+  WirePlumber remains active/running, PID **1248268**, active-enter monotonic
+  **46108383500**, NRestarts 0: unchanged across recreation.
+- Exact historical configured bond/object remains absent. Both other-device
+  fingerprints/bond flags and all **four unrelated audio files' hashes/modes**
+  remain unchanged. Four audio directory entries remain; config/link/owned rules
+  remain absent. This is a comparison against historical recovery evidence,
+  **not a fresh configured baseline** for another removal.
+- Package **ancs-bridge 0.1.0-2** remains owned/intact, **11 files / 0 altered**;
+  binary/unit/license hashes and human-built artifact match the preserved baseline
+  (artifact SHA-256
+  `4dffd0ec6fe1cf33f6646c6ae8d1d1d36ea9b47ff023a6541713021a90001df2`).
+  Approved daemon source remains **c4544e0**. Historical private baseline
+  `/tmp/opencode/issue8-device-only-baseline-59xQQH/baseline.json` was hash-checked
+  unchanged, never rewritten or published with identity-bearing contents.
+
+Only the explicitly authorized plugin update/recreation changed desktop state.
+No setup, teardown, pairing, direct state deletion, daemon/audio/shell restart,
+package/privileged transaction or application implementation change occurred.
+Fresh **64/64 Node tests passed, zero skipped**, including all ten real inert QML
+Process cases. QML lint and working/complete intended-base whitespace checks pass.
+These do not establish physical UI, QObject identity or hardware acceptance.
+
+### Concrete next operator gate through Coordinator
+
+1. Open the recreated widget and report **SETUP REQUIRED / Start setup**, toggle
+   off/no configured-device row. Confirm AirPods playback and microphone before
+   setup; the prior post-recovery report is recorded, not a new observation.
+2. Use **Start setup** once. Checks should proceed to pairing preparation. On the
+   iPhone, forget any remaining old **omarchy** entry, then Continue on desktop.
+   Open iPhone **Settings → Bluetooth**, choose **omarchy**, compare codes without
+   publishing them, tap iPhone **Pair first**, then desktop **Confirm pairing**.
+   Tap iPhone **Allow**, then explicitly confirm permission on desktop. Expect
+   **All set! / Your iPhone will connect shortly.** Return to dashboard and wait
+   for **READY**; do not treat All set as READY. Stop/report any error, mismatch
+   or persistent discrepancy; do not retry pairing, reset or restart components.
+3. At READY, report current screen plus AirPods playback **and microphone**.
+   **Stop before removal.** Route a fresh metadata-only configured baseline pass
+   on exact **462f905**, capturing exact bond/canonical owned rules, unrelated
+   device/file fingerprints, package and booted service/audio metadata privately.
+   Preserve old baselines; do not reuse the recovered unconfigured state as one.
+4. Only after that baseline, schedule confirmation Cancel/navigation/focus and
+   progress close/reopen checks, then repeat **Remove device** through the plugin.
+   Verify cleanup/package retention and audio before second guided setup and
+   **Remove device & service**. The actual visible-terminal/user-reviewed manual
+   `sudo pacman -R ancs-bridge` transaction remains a later separate operator step,
+   never an agent transaction or a pre-cleanup action.
+
+Return **Coordinator / blocked** for operator-led setup and the fresh READY
+baseline gate. Original daemon failure remains unexplained; this installation
+does not prove its cause fixed. Both fully verified plugin removal modes,
+remaining physical focus/visual/reopen checks, actual manual package transaction
+and independent final review remain required. No acceptance waiver, merge or
+release approval is implied.
