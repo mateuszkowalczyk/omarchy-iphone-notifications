@@ -943,3 +943,161 @@ repository change is this evidence; the private baseline is preserved unmodified
 Local comparison helper: `/tmp/opencode/issue8-removal-diagnosis.cjs` (read-only,
 sanitized output; not a durable repository artifact). Return Coordinator /
 blocked as requested by the diagnostic handoff.
+
+## Eventual device-only failure reconciliation — 2026-10-30
+
+Coordinator comment `6519373641` supersedes the earlier current-screen report:
+the operator now sees **Removal failed**, **The integration could not be removed.
+Nothing has been reported as removed.**, with Retry and Back. The operator also
+confirms the corrected Cancel/Enter/Space/navigation/Escape checks passed and
+AirPods work after partial cleanup. These are operator-reported results, not a
+successful removal or complete focus/accessibility/audio matrix. The authorized
+follow-up is read-only diagnosis and a proposed correction/recovery plan only.
+
+### Failure classification and timing limits
+
+In the exact installed `f42c576` source, that error text uniquely maps to
+`teardown-failed`. `Service.qml:448–453` sets it when `handleRemovalExit` receives
+a **nonzero** exit code through the removal Process's `onExited` handler. Failed
+verification instead produces **Cleanup could not be verified. Check the current
+integration before trying again.** Therefore the new observation supports an
+eventual failed process-exit path, not verification timeout or a permanently
+missing exit transition. This classification uses the operator's exact text and
+installed source; it is **not a directly captured live property, numeric exit
+code, exit status/signal, or daemon stderr**.
+
+An inert VM probe extracted the actual installed exit/reconciliation methods.
+Injected exits **1, 2 and -1** each produce that exact text, zero verification
+attempts and no package launch. Injected exit **0** with the current incomplete
+metadata produces `removal-verification-failed` after five checks, with different
+text. Omitting exit delivery still leaves cleaning after 100 reconciliations.
+Thus the old absent-signal probe establishes a separate robustness gap, **not
+this incident's root cause**. No real process/UI action ran in the probe.
+
+The **09:06:24 UTC** bridge stop/audio restart, first no-process observation at
+**09:10:14 UTC**, prolonged-progress report at **09:08:21 UTC**, and eventual-error
+report at **09:21:59 UTC** are different kinds of evidence. Operator-comment
+timestamps are not exact screen-transition times. No recorded teardown start,
+PID/exit timestamp or callback timestamp exists: do not claim a 15-minute
+teardown, a particular elapsed timeout, or delayed/missing signal delivery.
+The old progress/backend mismatch is historical, not the current failure screen.
+
+### Fresh unchanged partial backend
+
+Read-only comparison at **09:24:15 UTC** against the preserved private refreshed
+baseline again validates **error/stale/configured**, reason
+**daemon-not-running**, null lastErrorCode, disconnected/unresolved/unsubscribed
+status. Exactly one configured BlueZ object still matches the baseline, with
+**Paired/Bonded/Trusted/Connected true**, ServicesResolved false. Its parent
+adapter is present/powered, not discovering. Current adapter presence does not
+prove its historical availability or successful bond cleanup.
+
+No bridge or relevant cleanup-systemctl process was present. Bridge remains
+**loaded/inactive/dead/disabled**, MainPID/ControlPID 0, no job. WirePlumber remains
+**active/running**, PID **1248268**, active-enter **09:06:24 UTC**, no job or
+restart-count change. User-unit Result success describes that unit, **not the
+separate teardown command's exit**.
+
+Configuration remains; the enablement link and both owned rules are absent.
+Both unrelated device fingerprints/bond flags and all four unrelated audio-file
+hashes/modes match baseline. Package **ancs-bridge 0.1.0-2** remains intact,
+**11 files / 0 altered**, with binary/unit/license hashes unchanged. Installed
+candidate is clean/exact **f42c576570af1602db99c881c178e44a37f897de**; application
+files match that revision, shell.json is unchanged and shell PID **2310** remains
+present. Private baseline
+`/tmp/opencode/issue8-device-only-baseline-59xQQH/baseline.json` remains preserved
+(0600 inside 0700); no identity-bearing contents were published or rewritten.
+
+Bounded in-memory fixed-pattern classification of **36** bluetooth.service journal
+records and **4** shell-PID journal records between 09:05 and approximately 09:25
+UTC found no matched teardown/bond-removal/DBus-no-reply failure or target-plugin
+exception. No raw records were emitted/saved. Absence of those patterns does not
+recover private Process stderr or rule out a daemon/BlueZ error.
+
+### Why partial cleanup is possible at the pinned daemon revision
+
+Inspected exact daemon **c4544e0**, without changing that checkout or the pin:
+
+- `src/teardown.rs:78–109` loads configuration, attempts stop/disable, removes
+  owned audio rules/reloads WirePlumber, then attempts exact-device bond cleanup.
+  Service/audio/bond errors accumulate; later attempts are not skipped just
+  because an earlier phase failed. Configuration is removed **only if no errors
+  accumulated**. There is no global rollback of earlier successful phases.
+- `src/audio.rs` rolls back audio files on its own reload failure, not on a
+  subsequent bond failure. Removed audio files with a retained bond/configuration
+  are therefore compatible with failed bond cleanup; this is not evidence that
+  the plugin itself removed files or that all changes were undone.
+- `BluezBondCleanup::remove_exact` can fail creating the session, resolving the
+  configured adapter, enumerating/resolving the exact device, or awaiting
+  `Adapter1.RemoveDevice`. `src/bluetooth/transport.rs:30–58` implements identity
+  lookup. There is no overall teardown deadline in this path.
+- Locked dependency **bluer 0.17.3** uses a **120-second per-proxy-call timeout**
+  (`src/lib.rs:126`, `src/adapter.rs:68,353–356`). Cached crate checksum matches
+  the pinned Cargo.lock. Multiple calls and synchronous systemctl operations
+  mean this is **not a 120-second overall teardown bound**. A BlueZ timeout is a
+  possible explanation, not a recovered error or demonstrated cause here.
+- `src/main.rs:64–68,116–124` prints arbitrary anyhow context to stderr and exits
+  1 on ordinary teardown error; the plugin collects stderr privately but exposes
+  no historical numeric exit or allowlisted phase diagnosis through current IPC.
+  Current state cannot distinguish bond failure from other accumulated failures,
+  interruption or subsequent state changes. Successful-looking current unit
+  metadata alone cannot prove each earlier command succeeded.
+
+### Narrow proposed correction and separately scoped recovery
+
+**Nothing below was implemented or executed.** Coordinator should scope:
+
+1. A plugin-only truthful-copy correction. Suggested device-only progress:
+   **Removing your iPhone pairing and integration settings… ancs-bridge will
+   remain installed.** Package-mode progress should describe the same cleanup
+   before the separate package-removal step, not claim the package is being
+   removed already. Suggested failure copy: **Cleanup did not finish. Some
+   integration settings may already have been removed. ancs-bridge has not been
+   removed by this operation.** Preserve Retry/Back, selected mode, public daemon
+   ownership and all existing verification/package gates. This clarifies partial
+   effects rather than promising rollback or successful cleanup.
+2. A separate bounded process-lifecycle hardening correction: handle launch
+   errors explicitly, record only local elapsed time and fixed exit/error
+   metadata, and detect overdue cleaning without killing a process or declaring
+   success. While a child may still run, preserve busy/exclusion and disallow a
+   competing retry/setup/Back that releases the workflow. Only confirmed process
+   termination may release it to safe failure/retry; an unknown exit must never
+   satisfy the zero-exit-plus-backend success gate. No automatic retry, bond
+   removal workaround, raw-stderr retention/display, or persistent diagnostic
+   API is proposed. Specify the overdue interval in that handoff; do not treat
+   the five verification attempts as a cleaning deadline.
+3. Validate with real QML Process **inert** commands for success, nonzero exit,
+   failed start and overdue-but-running/late exit, alongside existing source
+   method tests. Assert no package terminal before verified cleanup, no concurrent
+   mutation, late-signal safety and truthful progress across panel reopen. Obtain
+   independent complete-diff assessment before changing the frozen live instance.
+   This hardening is not itself a demonstrated fix for a daemon bond failure.
+4. For recovery/diagnosis, explicitly scope **one** monitored public
+   `/usr/bin/ancs-bridge teardown --forget-device` retry as mk, only after fresh
+   no-competing-process and exact package/baseline checks. Keep operator Retry/
+   Back untouched until Coordinator schedules that operation; do not run both
+   CLI and UI cleanup. Capture start/exit elapsed time, numeric result and only
+   fixed in-memory allowlisted phase/error categories from stderr, discarding
+   arbitrary text/identities immediately. If still running beyond the observation
+   window, preserve busy state and report without kill/restart/another retry.
+   This proposed recovery is **not authorized by this diagnostic pass**.
+5. After any such recovery require validated unconfigured/inactive/disabled,
+   exact bond/configuration/owned-rule absence, other-device/file preservation,
+   package integrity and operator AirPods playback/microphone. Stop on failure;
+   no direct deletion, forced disconnection, blanket BlueZ reset, package removal
+   or pin upgrade. Any identified daemon correction belongs in a separately
+   scoped daemon task/review, not a frontend-owned cleanup substitute. A CLI
+   recovery does not establish successful plugin device-only acceptance. Resume
+   operator UI state and remaining configured-mode/manual-package acceptance
+   through Coordinator afterward, repeating failed acceptance on an explicitly
+   established candidate as needed, not treating recovery as PASS.
+
+Fresh validation: **50/50 Node tests passed**; `qmllint Panel.qml Service.qml`,
+`git diff --check` and complete intended-base whitespace check passed. Only this
+evidence file changed; no implementation, installed source/configuration, pairing,
+teardown/retry, process termination, plugin/shell/service restart, audio control,
+privileged/package operation or baseline modification occurred. Return
+**Coordinator / blocked** for correction/recovery scoping. Removal acceptance
+remains failed/incomplete, despite the newly recorded keyboard/AirPods results;
+both fully verified modes, remaining physical focus/reopen checks, actual manual
+package transaction and final independent Reviewer PASS are still required.
