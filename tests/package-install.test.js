@@ -61,9 +61,14 @@ test("copy/open action never executes the build, including when all copied text 
   assert.match(panel, /Quickshell.execDetached\(\["wl-copy", Commands.INSTALL_INSTRUCTIONS\]\)/)
   assert.match(panel, /Quickshell.execDetached\(Commands.INSTALL_TERMINAL_ARGV\)/)
   assert.match(panel, /text: "Copy & open terminal"/)
-  assert.match(panel, /Flow \{[\s\S]+text: "Copy & open terminal"/)
-  assert.match(Setup.stepMessage("install"), /base-devel.*Rust\/cargo.*pkgconf/)
-  assert.match(Setup.stepMessage("install"), /review PKGBUILD.*makepkg --syncdeps --install separately/)
+  assert.match(panel, /Flow \{\s+id: setupActions\s+width: parent\.width\s+visible: root\.setupStep !== "install"/)
+  assert.match(panel, /Row \{\s+id: setupInstallActions\s+visible: root\.setupStep === "install"[\s\S]+text: "Copy & open terminal"[\s\S]+text: "Check again"[\s\S]+text: "Cancel"/)
+  assert.match(panel, /setupInstallActions\.implicitWidth \+ panel\.padding \* 2 \+ Style\.space\(4\)/)
+  assert.match(panel, /root\.setupVisible && root\.setupStep === "install"[\s\S]+root\.setupInstallWidth/)
+  assert.match(panel, /if \(root\.setupStep === "install"\) return 3/)
+  assert.match(panel, /else if \(root\.setupActionIndex === 1\) setup\.checkSetupDependency\(\)\n      else root\.cancelSetup\(\)/)
+  assert.equal(Setup.stepMessage("install"), "Paste the copied steps into the terminal and review the PKGBUILD. Then type and run makepkg --syncdeps --install separately. Return here afterward.")
+  assert.doesNotMatch(Setup.stepMessage("install"), /base-devel|Rust|cargo|pkgconf|less|dependency/i)
 })
 
 test("missing/failed/incomplete installs remain pending and poll without declaring success", () => {

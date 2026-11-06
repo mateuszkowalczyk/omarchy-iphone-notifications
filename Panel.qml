@@ -70,6 +70,8 @@ Panel {
     ? root.dashboardActions[Math.min(root.dashboardActionIndex, root.dashboardActions.length - 1)] : "refresh"
   readonly property int removalConfirmationWidth: Math.ceil(
     removalActions.implicitWidth + panel.padding * 2 + Style.space(4))
+  readonly property int setupInstallWidth: Math.ceil(
+    setupInstallActions.implicitWidth + panel.padding * 2 + Style.space(4))
 
   function refreshService() {
     if (root.bridgeService && root.bridgeService.refresh) root.bridgeService.refresh()
@@ -285,8 +287,10 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: keyCatcher
-    contentWidth: panel.fittedContentWidth(root.removalVisible && root.removalStep === "confirm"
-      ? root.removalConfirmationWidth : Style.space(380))
+    contentWidth: panel.fittedContentWidth(root.setupVisible && root.setupStep === "install"
+      ? Math.max(Style.space(380), root.setupInstallWidth)
+      : (root.removalVisible && root.removalStep === "confirm"
+        ? root.removalConfirmationWidth : Style.space(380)))
     contentHeight: panel.fittedContentHeight(root.setupVisible ? setupColumn.implicitHeight
       : (root.pairingResetVisible ? pairingResetColumn.implicitHeight
         : (root.removalVisible ? removalColumn.implicitHeight : column.implicitHeight)))
@@ -556,28 +560,10 @@ Panel {
       Item { width: parent.width; implicitHeight: Style.space(4) }
 
       Flow {
+        id: setupActions
         width: parent.width
+        visible: root.setupStep !== "install"
         spacing: Style.space(8)
-
-        Button {
-          visible: root.setupStep === "install"
-          text: "Copy & open terminal"
-          foreground: root.contentForeground
-          fontFamily: Style.font.family
-          hasCursor: root.setupActionIndex === 0
-          onHovered: function(hovered) { if (hovered) root.setupActionIndex = 0 }
-          onClicked: root.activateSetupAction()
-        }
-
-        Button {
-          visible: root.setupStep === "install"
-          text: "Check again"
-          foreground: root.contentForeground
-          fontFamily: Style.font.family
-          hasCursor: root.setupActionIndex === 1
-          onHovered: function(hovered) { if (hovered) root.setupActionIndex = 1 }
-          onClicked: root.activateSetupAction()
-        }
 
         Button {
           visible: root.setupStep === "allowNotifications"
@@ -640,12 +626,45 @@ Panel {
         }
 
         Button {
-          visible: root.setupStep === "install"
-            || root.setupStep === "pairingReset"
+          visible: root.setupStep === "pairingReset"
             || root.setupStep === "allowNotifications"
             || root.setupStep === "confirmation" || root.setupStep === "error"
             || root.setupStep === "checking"
             || root.setupStep === "pairing"
+          text: "Cancel"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.setupActionIndex === (root.setupActionCount - 1)
+          onHovered: function(hovered) { if (hovered) root.setupActionIndex = root.setupActionCount - 1 }
+          onClicked: root.cancelSetup()
+        }
+      }
+
+      Row {
+        id: setupInstallActions
+        visible: root.setupStep === "install"
+        width: parent.width
+        spacing: Style.space(8)
+
+        Button {
+          text: "Copy & open terminal"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.setupActionIndex === 0
+          onHovered: function(hovered) { if (hovered) root.setupActionIndex = 0 }
+          onClicked: root.activateSetupAction()
+        }
+
+        Button {
+          text: "Check again"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.setupActionIndex === 1
+          onHovered: function(hovered) { if (hovered) root.setupActionIndex = 1 }
+          onClicked: root.activateSetupAction()
+        }
+
+        Button {
           text: "Cancel"
           foreground: root.contentForeground
           fontFamily: Style.font.family
