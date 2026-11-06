@@ -70,6 +70,8 @@ Panel {
     ? root.dashboardActions[Math.min(root.dashboardActionIndex, root.dashboardActions.length - 1)] : "refresh"
   readonly property int removalConfirmationWidth: Math.ceil(
     removalActions.implicitWidth + panel.padding * 2 + Style.space(4))
+  readonly property int setupInstallWidth: Math.ceil(
+    setupActions.implicitWidth + panel.padding * 2 + Style.space(4))
 
   function refreshService() {
     if (root.bridgeService && root.bridgeService.refresh) root.bridgeService.refresh()
@@ -285,8 +287,10 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: keyCatcher
-    contentWidth: panel.fittedContentWidth(root.removalVisible && root.removalStep === "confirm"
-      ? root.removalConfirmationWidth : Style.space(380))
+    contentWidth: panel.fittedContentWidth(root.setupVisible && root.setupStep === "install"
+      ? Math.max(Style.space(380), root.setupInstallWidth)
+      : (root.removalVisible && root.removalStep === "confirm"
+        ? root.removalConfirmationWidth : Style.space(380)))
     contentHeight: panel.fittedContentHeight(root.setupVisible ? setupColumn.implicitHeight
       : (root.pairingResetVisible ? pairingResetColumn.implicitHeight
         : (root.removalVisible ? removalColumn.implicitHeight : column.implicitHeight)))
@@ -555,7 +559,8 @@ Panel {
 
       Item { width: parent.width; implicitHeight: Style.space(4) }
 
-      Flow {
+      Row {
+        id: setupActions
         width: parent.width
         spacing: Style.space(8)
 
