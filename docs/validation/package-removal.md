@@ -1355,3 +1355,111 @@ does not prove its cause fixed. Both fully verified plugin removal modes,
 remaining physical focus/visual/reopen checks, actual manual package transaction
 and independent final review remain required. No acceptance waiver, merge or
 release approval is implied.
+
+## November operator results and concise completion copy — 2026-11-06
+
+This section supersedes earlier **current-state/next-step** statements, not their
+historical observations. Primary handoff `6690168940` authorizes only completion
+wording, focused tests and this evidence update. The installed plugin remains
+frozen at **462f9054f3058bf98b0bffe54513055121024e2d**; the correction is not
+installed or physically observed. No process, verification, command, privilege or
+package-manager policy changes are part of this correction.
+
+### Current evidence and limits
+
+- Historical temporary configured snapshots, helper, candidate backup and original
+  human-built artifact were unavailable at their documented locations. They were
+  not reconstructed or claimed preserved. Replacement evidence `6687945776`
+  corroborated clean exact **462f905**, package **0.1.0-2**, source **c4544e0**,
+  fresh Contract-validated READY, configured bond and canonical owned audio rules.
+  Installed binary SHA-256 still matched the durable human-build hash
+  `073d96153dfcee775ded11ca24f02576b58511cef8139a471770b0fc0267600e`;
+  unit/license matched pinned source and pacman mtree. This is prior-build
+  corroboration, not a new reproducible-build or signed-source attestation.
+- Operator `6688061572` confirms non-destructive confirmation navigation,
+  Enter/Space Cancel, Escape/focus and return to READY on that installed candidate.
+  Device-only completion/no terminal is reported in `6689266391`. Read-only
+  comparison and follow-up `6689395869` establish fresh unconfigured/inactive/
+  disabled, exact bond/config/link/both owned rules absent, retained intact package,
+  preserved two unrelated devices and healthy WirePlumber.
+- Device-only **unrelated-audio preservation is confounded**, not passed: between
+  baseline and comparison the operator independently reset Bluetooth audio to
+  Omarchy defaults (`6689387885`). The changed file exactly matched the installed
+  default; its added dated backup matched original baseline bytes; the other three
+  files were unchanged. This is consistent with the reported reset, not proof of
+  daemon-caused alteration or strict preservation. Operator `6689411274` confirms
+  playback **and microphone** after removal/reset; it does not isolate removal
+  effects. Physical in-progress close/reopen remains unverified.
+- Operator `6689545820` reports second wizard READY and working AirPods in response
+  to playback/microphone checks. A **separate second configured baseline**
+  (`6689584787`) derives the current identity anew and validates READY/bond/rules,
+  active/enabled bridge and healthy WirePlumber. It fingerprints both unrelated
+  devices and **five** audio files, including the reset file and backup. Baseline
+  SHA-256: `bd720ad3aed35cef5ffec8948bcbad49ebb3b3fb6cbdf880d0a561d8f3d148ea`.
+- The operator ran the displayed package command **before** the requested
+  independent pre-command cleanup comparison (`6690093141`). That gate was
+  **skipped**, not retrospectively performed. Operator `6690122089` explicitly
+  confirms successful manual command completion and continued AirPods playback/
+  microphone operation. Those results are supplied, not pending clarification.
+- Post-command read-only evidence `6690158148`, **16:42:21 UTC**, corroborates
+  package/database/binary/unit/license absence, exact bond/config/link/owned-rule
+  absence, both unrelated device bond fingerprints preserved and all **five**
+  unrelated audio-file fingerprints/inventory unchanged from the second baseline.
+  Bridge is **not-found/inactive/dead**, PID/control PID 0, no fragment/job;
+  UnitFileState is empty because the unit is absent, not an installed disabled
+  unit. WirePlumber is active/running, Result success, NRestarts 0; PID changed
+  **286748 → 319954**, compatible with cleanup restart, not proof of exact cause
+  or count. No absent daemon CLI was invoked or treated as success. Current
+  Contract-validated unconfigured status and independent pre-package ordering
+  cannot be recovered after binary removal. BlueZ/dbus/WirePlumber remain installed,
+  but no full host package-set diff or actual transaction argv/output was captured.
+- Exact automatic/plain-terminal/transaction-confirmation observations and physical
+  progress close/reopen remain unverified by the general “all fine” report.
+  Shell-configuration fingerprint changed since the second baseline; cause remains
+  uninvestigated/unattributed, with no raw configuration inspected or preservation
+  claim. The original October daemon teardown failure cause remains **unknown**.
+
+All available NEW baselines, provenance and follow-up reports were hash-checked
+unchanged during the comparisons, private **0600** inside **0700** directories.
+Post-command report SHA-256:
+`00b9151135b46c978e7f11ccdf8431626e047ebbff90ab6aab6072dee991f64f`.
+Private locations are in primary handoffs; no device identity, address-bearing
+path, raw status/config/stderr, notification content or secrets are published here.
+The historical missing-evidence gap remains distinct from preservation of these
+NEW snapshots. Neither operator reports nor final-state checks waive missing
+independent ordering, first-mode preservation or physical interaction evidence.
+
+### Narrow user-requested text correction
+
+Package-mode title remains **Integration removed**. Its normal body is now:
+
+> Linux-side pairing and integration settings were removed. Run the command below
+> to remove ancs-bridge. Package removal is not verified here. Forget “omarchy” in
+> iPhone Settings → Bluetooth. The Omarchy plugin remains installed; remove it
+> separately.
+
+On terminal-launch failure, insert **The terminal could not be opened.** after the
+first sentence. Redundant review/open-terminal prose is removed, not the manual
+transaction or ordinary pacman confirmation. The separately rendered/copied
+`sudo pacman -R ancs-bridge`, plain-terminal launch, verified-cleanup gate,
+uncertainty about package results and device-only copy are unchanged. The plugin
+still neither executes the transaction nor claims package removal succeeded.
+
+Focused regressions assert exact normal/failure text, missing redundant prose,
+retained uncertainty/iPhone/separate-plugin guidance, unchanged device-only text
+and fixed command/terminal argv. Existing controller copy assertions track the
+new wording without changing controller behavior. Before implementation the new
+copy tests failed against the old prose; validation after correction is recorded
+in the Builder handoff. Fresh `node --test tests/*.test.js`: **65/65 passed, zero
+skipped**, including all ten real inert Quickshell Process cases, never the live
+Service/Bluetooth model or real daemon. `qmllint Panel.qml Service.qml`,
+`git diff --check` and complete intended-base (`b24ba36`) whitespace checks pass.
+Installed clone read-only recheck remains clean/exact **462f905**; no new copy
+rendering or hardware retest is claimed.
+
+No installed-source update, host configuration edit, setup/teardown/retry,
+restart, package transaction or private-baseline modification was performed by
+this correction. Primary must route the **complete intended-base-to-new-head
+PR #15 diff** to a fresh independent Reviewer, including the evidence gaps above,
+before any acceptance decision. No task PASS, waiver, merge or release approval
+is inferred; this copy edit is not a demonstrated fix for the original failure.

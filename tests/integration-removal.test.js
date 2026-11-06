@@ -74,10 +74,32 @@ test("uses fixed removal commands and privacy-safe copy", () => {
   assert.match(copy, /pairing were removed/)
   assert.match(copy, /forget “omarchy” in iPhone Settings → Bluetooth/)
   assert.match(copy, /ancs-bridge remains installed/)
-  assert.match(copy, /Copy, review and run the command below/)
+  assert.match(copy, /Run the command below to remove ancs-bridge/)
   assert.match(copy, /Package removal is not verified here/)
   assert.match(copy, /plugin remains installed/)
   assert.doesNotMatch(copy, /notification title|notification body|app name|payload|stderr|JSON/i)
+})
+
+test("package completion is concise without claiming the manual transaction succeeded", () => {
+  const firstSentence = "Linux-side pairing and integration settings were removed."
+  const guidance = " Run the command below to remove ancs-bridge. Package removal is not verified here."
+    + " Forget “omarchy” in iPhone Settings → Bluetooth. The Omarchy plugin remains installed; remove it separately."
+  const normal = IntegrationRemoval.stepMessage("complete", "", true)
+  const failedTerminal = IntegrationRemoval.stepMessage("complete", "terminal-launch-failed", true)
+
+  assert.equal(IntegrationRemoval.stepTitle("complete"), "Integration removed")
+  assert.equal(normal, firstSentence + guidance)
+  assert.equal(failedTerminal, firstSentence + " The terminal could not be opened." + guidance)
+  for (const copy of [normal, failedTerminal]) {
+    assert.doesNotMatch(copy, /review|open one|open a terminal|in a terminal|before confirming/i)
+    assert.doesNotMatch(copy, /package (?:was|has been) removed|ancs-bridge (?:was|has been) removed/i)
+  }
+  const deviceOnly = "The integration and Linux-side iPhone pairing were removed. ancs-bridge remains installed."
+    + " Also forget “omarchy” in iPhone Settings → Bluetooth. The Omarchy plugin remains installed."
+  assert.equal(IntegrationRemoval.stepMessage("complete", "", false), deviceOnly)
+  assert.equal(IntegrationRemoval.stepMessage("complete", "terminal-launch-failed", false), deviceOnly)
+  assert.equal(Commands.REMOVE_INSTRUCTIONS, "sudo pacman -R ancs-bridge")
+  assert.deepEqual(Commands.REMOVE_TERMINAL_ARGV, ["omarchy", "launch", "terminal"])
 })
 
 test("keeps removal confirmation, teardown, retry, and verification service-owned", () => {
