@@ -261,6 +261,16 @@ completed feature QA is not evidence that this full matrix or marketplace
 submission passed. Pin submission to an exact reviewed plugin commit and declared
 daemon API after the daemon package is available.
 
+## Development workflow
+
+Zen Handoff uses one human-facing primary agent in this clone, with bounded
+Builder assignments and a fresh independent Reviewer for each complete-diff
+review. Model preferences live in `.agents/models.md`; current instructions are
+in [`AGENTS.md`](../AGENTS.md). The single-primary workflow prospectively
+supersedes the historical four-role/four-clone workflow. Installation or updates
+alone do not activate queues: an explicit human start request is required.
+Application behavior and daemon ownership are unchanged.
+
 ## Related decisions
 
 - [Source-only daemon and API boundary](decisions/20260822-ADR-daemon-boundary.md)
@@ -268,4 +278,5 @@ daemon API after the daemon package is available.
 - [User-run narrow package removal](decisions/20261017-PDR-manual-package-removal.md)
 - [Zen Handoff migration](decisions/20260930-ADR-zen-handoff.md)
 - [Zen Handoff workflow update](decisions/20261009-ADR-zen-handoff-update.md)
+- [Single-primary Zen Handoff workflow](decisions/20261106-ADR-zen-handoff-single-primary.md)
 - [Build the daemon from a reviewed local PKGBUILD](decisions/20261016-ADR-local-pkgbld-install.md)
