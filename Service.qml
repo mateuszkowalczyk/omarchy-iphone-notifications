@@ -71,11 +71,18 @@ Item {
   property string removalErrorCode: ""
   property int removalCheckAttempts: 0
   readonly property int removalMaxChecks: 5
+  property bool removalProcessStarted: false
+  property double removalStartedAtMs: 0
+  property double removalElapsedMs: 0
+  property int removalExitCode: -1
+  property int removalExitStatus: -1
+  // A progress-notice deadline, never permission to kill or retry a live child.
+  readonly property int removalNoticeAfterMs: 30000
   readonly property bool removalAvailable: IntegrationRemoval.eligible(root)
     && !root.setupActive && !root.serviceChanging && !root.pairingResetActive && !root.removalActive
   readonly property bool removalBusy: root.removalActive
     && (root.removalStep === "cleaning" || root.removalStep === "verifying")
-  readonly property string removalTitle: IntegrationRemoval.stepTitle(root.removalStep)
+  readonly property string removalTitle: IntegrationRemoval.stepTitle(root.removalStep, root.removalErrorCode)
   readonly property string removalMessage: IntegrationRemoval.stepMessage(
     root.removalStep, root.removalErrorCode, root.removalRemovePackage)
   property int powerAttempt: 0
@@ -402,6 +409,7 @@ Item {
     root.removalStep = "cleaning"
     root.removalErrorCode = ""
     root.removalCheckAttempts = 0
+    root.startRemovalMonitor()
     removalProcess.running = true
     return true
   }
@@ -418,12 +426,13 @@ Item {
     root.removalStep = "cleaning"
     root.removalErrorCode = ""
     root.removalCheckAttempts = 0
+    root.startRemovalMonitor()
     removalProcess.running = true
     return true
   }
 
   function backFromRemoval() {
-    if (!root.removalActive || root.removalStep !== "error") return false
+    if (!root.removalActive || root.removalStep !== "error" || removalProcess.running) return false
     root.resetRemovalState()
     root.refresh()
     return true
@@ -438,21 +447,56 @@ Item {
 
   function resetRemovalState() {
     removalTimer.stop()
+    removalProcessTimer.stop()
     root.removalActive = false
     root.removalStep = "idle"
     root.removalRemovePackage = false
     root.removalErrorCode = ""
     root.removalCheckAttempts = 0
+    root.removalProcessStarted = false
+    root.removalStartedAtMs = 0
+    root.removalElapsedMs = 0
+    root.removalExitCode = -1
+    root.removalExitStatus = -1
   }
 
-  function handleRemovalExit(exitCode) {
-    if (!root.removalActive) return
-    if (exitCode !== 0) {
+  function startRemovalMonitor() {
+    root.removalProcessStarted = false
+    root.removalStartedAtMs = Date.now()
+    root.removalElapsedMs = 0
+    root.removalExitCode = -1
+    root.removalExitStatus = -1
+    removalProcessTimer.restart()
+  }
+
+  function checkRemovalProcess() {
+    if (!root.removalActive || root.removalStep !== "cleaning") return
+    root.removalElapsedMs = Math.max(0, Date.now() - root.removalStartedAtMs)
+    // Quickshell emits runningChanged but no exited on FailedToStart.
+    // Defer signal checks so started/exited handlers settle before inspection.
+    if (!removalProcess.running && !root.removalProcessStarted) {
+      removalProcessTimer.stop()
+      root.removalStep = "error"
+      root.removalErrorCode = "teardown-start-failed"
+    } else if (root.removalElapsedMs >= root.removalNoticeAfterMs) {
+      // Even a missing exit callback cannot prove cleanup or free the workflow.
+      root.removalErrorCode = "teardown-overdue"
+    }
+  }
+
+  function handleRemovalExit(exitCode, exitStatus) {
+    if (!root.removalActive || root.removalStep !== "cleaning") return
+    removalProcessTimer.stop()
+    root.removalElapsedMs = Math.max(0, Date.now() - root.removalStartedAtMs)
+    root.removalExitCode = exitCode
+    root.removalExitStatus = typeof exitStatus === "number" ? exitStatus : -1
+    if (exitCode !== 0 || root.removalExitStatus !== 0) {
       root.removalStep = "error"
       root.removalErrorCode = "teardown-failed"
       return
     }
     root.removalStep = "verifying"
+    root.removalErrorCode = ""
     root.removalCheckAttempts = 0
     root.refresh()
   }
@@ -466,7 +510,15 @@ Item {
       root.removalStep = "complete"
       root.removalErrorCode = ""
       root.removalCheckAttempts = 0
-      if (root.removalRemovePackage) Quickshell.execDetached(Commands.REMOVE_TERMINAL_ARGV)
+      if (root.removalRemovePackage) {
+        // Detached launch cannot confirm terminal or package-manager success.
+        // Even a synchronous launch error must not undo verified cleanup.
+        try {
+          Quickshell.execDetached(Commands.REMOVE_TERMINAL_ARGV)
+        } catch (error) {
+          root.removalErrorCode = "terminal-launch-failed"
+        }
+      }
       return
     }
     root.removalCheckAttempts += 1
@@ -728,8 +780,10 @@ Item {
   Process {
     id: removalProcess
     command: Commands.daemon("teardown", { forgetDevice: true })
-    stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) { root.handleRemovalExit(exitCode) }
+    // No stdout/stderr parser: discard arbitrary daemon output, including errors.
+    onStarted: root.removalProcessStarted = true
+    onRunningChanged: Qt.callLater(function() { root.checkRemovalProcess() })
+    onExited: function(exitCode, exitStatus) { root.handleRemovalExit(exitCode, exitStatus) }
   }
 
   Process {
@@ -830,6 +884,13 @@ Item {
     interval: 1000
     repeat: false
     onTriggered: root.refresh()
+  }
+
+  Timer {
+    id: removalProcessTimer
+    interval: 1000
+    repeat: true
+    onTriggered: root.checkRemovalProcess()
   }
 
   Timer {

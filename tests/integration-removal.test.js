@@ -59,7 +59,8 @@ test("uses fixed removal commands and privacy-safe copy", () => {
   assert.deepEqual(Commands.daemon("teardown"), ["ancs-bridge", "teardown"])
   assert.deepEqual(Commands.daemon("teardown", { forgetDevice: true }), ["ancs-bridge", "teardown", "--forget-device"])
   assert.deepEqual(Commands.REMOVE_TERMINAL_ARGV,
-    ["omarchy", "launch", "terminal", "omarchy", "pkg", "drop", "ancs-bridge"])
+    ["omarchy", "launch", "terminal"])
+  assert.equal(Commands.REMOVE_INSTRUCTIONS, "sudo pacman -R ancs-bridge")
 
   const copy = [
     IntegrationRemoval.stepMessage("confirm"),
@@ -73,9 +74,32 @@ test("uses fixed removal commands and privacy-safe copy", () => {
   assert.match(copy, /pairing were removed/)
   assert.match(copy, /forget “omarchy” in iPhone Settings → Bluetooth/)
   assert.match(copy, /ancs-bridge remains installed/)
-  assert.match(copy, /terminal was opened to remove ancs-bridge/)
+  assert.match(copy, /Run the command below to remove ancs-bridge/)
+  assert.match(copy, /Package removal is not verified here/)
   assert.match(copy, /plugin remains installed/)
   assert.doesNotMatch(copy, /notification title|notification body|app name|payload|stderr|JSON/i)
+})
+
+test("package completion is concise without claiming the manual transaction succeeded", () => {
+  const firstSentence = "Linux-side pairing and integration settings were removed."
+  const guidance = " Run the command below to remove ancs-bridge. Package removal is not verified here."
+    + " Forget “omarchy” in iPhone Settings → Bluetooth. The Omarchy plugin remains installed; remove it separately."
+  const normal = IntegrationRemoval.stepMessage("complete", "", true)
+  const failedTerminal = IntegrationRemoval.stepMessage("complete", "terminal-launch-failed", true)
+
+  assert.equal(IntegrationRemoval.stepTitle("complete"), "Integration removed")
+  assert.equal(normal, firstSentence + guidance)
+  assert.equal(failedTerminal, firstSentence + " The terminal could not be opened." + guidance)
+  for (const copy of [normal, failedTerminal]) {
+    assert.doesNotMatch(copy, /review|open one|open a terminal|in a terminal|before confirming/i)
+    assert.doesNotMatch(copy, /package (?:was|has been) removed|ancs-bridge (?:was|has been) removed/i)
+  }
+  const deviceOnly = "The integration and Linux-side iPhone pairing were removed. ancs-bridge remains installed."
+    + " Also forget “omarchy” in iPhone Settings → Bluetooth. The Omarchy plugin remains installed."
+  assert.equal(IntegrationRemoval.stepMessage("complete", "", false), deviceOnly)
+  assert.equal(IntegrationRemoval.stepMessage("complete", "terminal-launch-failed", false), deviceOnly)
+  assert.equal(Commands.REMOVE_INSTRUCTIONS, "sudo pacman -R ancs-bridge")
+  assert.deepEqual(Commands.REMOVE_TERMINAL_ARGV, ["omarchy", "launch", "terminal"])
 })
 
 test("keeps removal confirmation, teardown, retry, and verification service-owned", () => {
@@ -91,7 +115,7 @@ test("keeps removal confirmation, teardown, retry, and verification service-owne
   assert.match(source, /command: Commands\.daemon\("teardown", \{ forgetDevice: true \}\)/)
   assert.match(source, /IntegrationRemoval\.verificationResult\([\s\S]+root\.status, root\.serviceState, root\.serviceEnabledState, root\.commandError/)
   assert.match(source, /result === "success"[\s\S]+root\.removalStep = "complete"/)
-  assert.match(source, /result === "success"[\s\S]+if \(root\.removalRemovePackage\) Quickshell\.execDetached\(Commands\.REMOVE_TERMINAL_ARGV\)/)
+  assert.match(source, /result === "success"[\s\S]+if \(root\.removalRemovePackage\) \{[\s\S]+Quickshell\.execDetached\(Commands\.REMOVE_TERMINAL_ARGV\)/)
   assert.match(source, /result === "invalid" \|\| root\.removalCheckAttempts >= root\.removalMaxChecks/)
   assert.match(source, /root\.removalErrorCode = "teardown-failed"/)
   assert.match(source, /root\.removalErrorCode = "removal-verification-failed"/)
@@ -130,4 +154,25 @@ test("does not retain notification content in removal implementation", () => {
 
   assert.doesNotMatch(source, /PAYLOAD_CANARY/)
   assert.doesNotMatch(source, /notificationTitle|notificationBody|appName|payload/)
+  const serviceSource = fs.readFileSync(path.join(root, "Service.qml"), "utf8")
+  const process = serviceSource.match(/  Process \{\n    id: removalProcess[\s\S]*?\n  \}/)[0]
+  assert.doesNotMatch(process, /StdioCollector|SplitParser|stdout:|stderr:/)
+})
+
+test("progress distinguishes package retention, overdue exclusion and partial failure", () => {
+  for (const mode of [false, true]) {
+    const progress = IntegrationRemoval.stepMessage("cleaning", "", mode)
+    assert.match(progress, /pairing and integration settings/)
+    assert.match(progress, /stopping notification forwarding/)
+    assert.match(progress, /ancs-bridge stays installed/)
+    assert.equal(progress.includes("remove the package separately"), mode)
+    const overdue = IntegrationRemoval.stepMessage("cleaning", "teardown-overdue", mode)
+    assert.match(overdue, /do not start another cleanup/)
+    assert.match(overdue, /settings may already have changed/)
+    assert.equal(IntegrationRemoval.stepTitle("cleaning", "teardown-overdue"), "Cleanup taking longer")
+  }
+  const failure = IntegrationRemoval.stepMessage("error", "teardown-failed")
+  assert.match(failure, /Some pairing or integration settings may already have changed/)
+  assert.doesNotMatch(failure, /Nothing|undo|rolled back|were removed/)
+  assert.match(IntegrationRemoval.stepMessage("error", "teardown-start-failed"), /could not start/)
 })

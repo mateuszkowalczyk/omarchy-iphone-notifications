@@ -27,8 +27,8 @@ until they pass the complete hardware matrix.
 review and [build a local pacman package](docs/daemon-package.md) in a
 visible terminal, without AUR or a prebuilt repository. The plugin opens only a
 terminal; it never runs the recipe or package manager, bundles an executable,
-uses an install hook, or acquires privileges. Package removal uses Omarchy's
-visible-terminal package workflow.
+uses an install hook, or acquires privileges. Package removal also opens only
+a plain terminal and offers a user-run command, never a package transaction.
 
 ## Audio and service policy
 
@@ -72,9 +72,11 @@ Linux-side pairing cleanup to `ancs-bridge teardown --forget-device`. Also
 forget **“omarchy”** in iPhone **Settings → Bluetooth** afterward.
 
 After cleanup is verified as unconfigured, inactive, and disabled, the
-`Remove device & service` choice opens a visible terminal to remove the
-`ancs-bridge` package. Package removal remains separate from deleting the
-Omarchy plugin itself.
+`Remove device & service` choice opens a plain terminal and offers copyable
+`sudo pacman -R ancs-bridge`. Review and run it yourself, then review pacman's
+transaction before confirming. The plugin does not execute sudo or verify
+package removal. Package removal remains separate from deleting the Omarchy
+plugin itself.
 
 ## Privacy
 

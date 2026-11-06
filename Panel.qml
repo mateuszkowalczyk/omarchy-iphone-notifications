@@ -54,6 +54,8 @@ Panel {
     ? root.bridgeService.removalStep : "idle"
   readonly property bool removalVisible: root.removalMode && !!root.bridgeService
     && root.bridgeService.removalActive
+  readonly property bool removalPackageReady: root.removalVisible
+    && root.removalStep === "complete" && root.bridgeService.removalRemovePackage
   readonly property bool setupEntryAvailable: ["SETUP REQUIRED", "INSTALL REQUIRED", "UPGRADE REQUIRED"].indexOf(root.compact.status) !== -1
   readonly property var dashboardActions: {
     var actions = []
@@ -111,12 +113,14 @@ Panel {
     if (root.removalStep === "confirm") {
       if (root.removalActionIndex === 0) removal.confirmRemoval(false)
       else if (root.removalActionIndex === 1) removal.confirmRemoval(true)
-      else root.cancelRemoval()
+      else root.closeRemoval()
     } else if (root.removalStep === "error") {
       if (root.removalActionIndex === 0) removal.retryRemoval()
       else root.closeRemoval()
     } else if (root.removalStep === "complete") {
-      if (removal.finishRemoval()) root.removalMode = false
+      if (root.removalPackageReady && root.removalActionIndex === 0)
+        Quickshell.execDetached(["wl-copy", Commands.REMOVE_INSTRUCTIONS])
+      else if (removal.finishRemoval()) root.removalMode = false
     }
   }
 
@@ -146,7 +150,7 @@ Panel {
     if (!root.removalVisible) return 0
     if (root.removalStep === "confirm") return 3
     if (root.removalStep === "error") return 2
-    if (root.removalStep === "complete") return 1
+    if (root.removalStep === "complete") return root.removalPackageReady ? 2 : 1
     return 0
   }
 
@@ -732,6 +736,17 @@ Panel {
 
       Item { width: parent.width; implicitHeight: Style.space(4) }
 
+      Text {
+        visible: root.removalPackageReady
+        width: parent.width
+        text: root.removalPackageReady ? Commands.REMOVE_INSTRUCTIONS : ""
+        textFormat: Text.PlainText
+        color: root.contentForeground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.WrapAnywhere
+      }
+
       Row {
         id: removalActions
         width: parent.width
@@ -788,12 +803,22 @@ Panel {
         }
 
         Button {
-          visible: root.removalStep === "complete"
-          text: "Done"
+          visible: root.removalPackageReady
+          text: "Copy command"
           foreground: root.contentForeground
           fontFamily: Style.font.family
           hasCursor: root.removalActionIndex === 0
           onHovered: function(hovered) { if (hovered) root.removalActionIndex = 0 }
+          onClicked: root.activateRemovalAction()
+        }
+
+        Button {
+          visible: root.removalStep === "complete"
+          text: "Done"
+          foreground: root.contentForeground
+          fontFamily: Style.font.family
+          hasCursor: root.removalActionIndex === (root.removalPackageReady ? 1 : 0)
+          onHovered: function(hovered) { if (hovered) root.removalActionIndex = root.removalPackageReady ? 1 : 0 }
           onClicked: root.activateRemovalAction()
         }
       }
