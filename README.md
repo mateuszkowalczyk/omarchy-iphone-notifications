@@ -1,85 +1,75 @@
-# Omarchy iPhone notifications
+# iPhone notifications for Omarchy
 
-Source-only Omarchy shell plugin for the installed [`ancs-bridge`](https://github.com/mateuszkowalczyk/ancs-bridge) daemon.
+This source-only Omarchy plugin guides setup and shows the state of
+[`ancs-bridge`](https://github.com/mateuszkowalczyk/ancs-bridge), which forwards
+iPhone notifications to your desktop. The daemon is a separate required
+dependency; the plugin does not handle notification content.
 
-## Compatibility
+## Install and set up
 
-The initial implementation targets machine API v1 at daemon commit
-[`c4544e0`](https://github.com/mateuszkowalczyk/ancs-bridge/tree/c4544e0)
-(package version `0.1.0`). The canonical contract is the daemon's
-[machine API](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/docs/prd/02-machine-api.md);
-the daemon [README](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/README.md)
-describes the user-facing workflow.
+This repository is not yet a public Omarchy plugin release. Use the plugin
+repository URL and access supplied by its maintainer. [Omarchy plugins](https://omarchy.org/manual/shell-plugins/)
+run unsandboxed inside the shell, so review code before enabling it.
 
-The plugin targets Omarchy 4, Quickshell 0.3, BlueZ 5.87, the validated Intel
-Bluetooth controller, and one physical iPhone. Other adapters are experimental
-until they pass the complete hardware matrix.
+Use `omarchy plugin add REPOSITORY_URL --enable`, replacing `REPOSITORY_URL`
+with the plugin URL supplied by its maintainer.
 
-## What it does
+Then open **iPhone notifications** from its bar icon and choose **Start setup**.
+If the daemon is missing, follow the wizard's visible-terminal instructions to
+review and build the [public, pinned PKGBUILD](https://github.com/mateuszkowalczyk/ancs-bridge/blob/9063449e9d0da31df9b5c4860308d8ffcbaebd85/PKGBUILD),
+then return to the wizard. See the [package guide](docs/daemon-package.md) for
+the full review and install steps. The plugin does not run the recipe or package
+manager. Follow the wizard to pair: open iPhone **Settings → Bluetooth**, select
+**omarchy**, check the matching passkey, and allow notifications when asked.
 
-- Observes daemon and Quickshell Bluetooth state.
-- Shows setup-required, waiting, ready, and attention states in the bar.
-- Uses the daemon's metadata-only API and never stores notification content.
-- Keeps Bluetooth powered while the plugin is enabled, through Omarchy's
-  Bluetooth power policy.
+The tested target is Omarchy 4, Quickshell 0.3, BlueZ 5.87, the validated Intel
+Bluetooth controller, and a physical iPhone. Other adapters are experimental.
+This implementation uses temporary `ancs-bridge` 0.1.0 / machine API v1; broader
+hardware, privacy/security, and release validation remain outstanding. This is
+not a release-readiness claim.
 
-`ancs-bridge` is installed separately. Setup offers copyable instructions to
-review and [build a local pacman package](docs/daemon-package.md) in a
-visible terminal, without AUR or a prebuilt repository. The plugin opens only a
-terminal; it never runs the recipe or package manager, bundles an executable,
-uses an install hook, or acquires privileges. Package removal also opens only
-a plain terminal and offers a user-run command, never a package transaction.
+## Using and reconnecting
 
-## Audio and service policy
+The panel's service toggle starts or stops the daemon process; it does not
+change whether the service starts at login. Disabling the Omarchy plugin unloads
+its interface and Omarchy plugin service, but **does not stop or disable
+`ancs-bridge.service`**.
+Stop the daemon with the panel toggle first if you want it stopped.
 
-The daemon owns the exact-device iPhone audio suppression and output-only
-Bluetooth role. Current daemon setup applies that policy automatically and may
-restart WirePlumber. AirPods and other Bluetooth devices must remain unaffected.
-The plugin discloses this behavior and delegates its cleanup to
-`ancs-bridge teardown`.
+If the panel stays at “waiting for iPhone,” turn Bluetooth off and back on in
+iPhone **Settings → Bluetooth**, then wait for it to reconnect. Do not routinely
+forget or re-pair the phone to fix a temporary disconnect.
 
-The daemon user service is enabled or disabled only through explicit user
-actions. The plugin does not start setup and production daemon processes at the
-same time.
+Bluetooth stays powered while the plugin is enabled. Daemon setup applies an
+exact-iPhone audio suppression/output-only policy and may restart WirePlumber;
+AirPods and other Bluetooth devices should remain unaffected. The plugin keeps
+operational metadata only—not notification titles, text, apps, or payloads—and
+has no analytics or telemetry.
 
-## Cleanup
+## Remove the integration
 
-When the dashboard confirms that the saved iPhone pairing is missing, use
-**Set up again**. This explicit recovery action immediately delegates cleanup to:
+Before removing the plugin, use the panel's **Remove integration** action:
 
-```text
+- **Remove device** removes the iPhone pairing and integration settings but
+  keeps the daemon package.
+- **Remove device & service** performs the same cleanup, then offers the
+  user-run command `sudo pacman -R ancs-bridge`. Review the command and pacman's
+  transaction yourself; the plugin does not run it or verify package removal.
+
+After either choice, forget **omarchy** in iPhone **Settings → Bluetooth**.
+Remove the plugin separately with:
+
+```sh
+omarchy plugin remove mateuszkowalczyk.iphone-notifications
+```
+
+Deleting the plugin directory directly cannot clean up the daemon and may leave
+its service, pairing, configuration, or audio rule behind. If that happens, run
+the daemon's public cleanup command as your user:
+
+```sh
 ancs-bridge teardown --forget-device
 ```
 
-The daemon removes its configuration, audio policy, WirePlumber integration,
-user-service state, and the Linux-side Bluetooth bond. The plugin reports
-success only after status is `unconfigured` and the user service is inactive
-and disabled. It then returns to the normal setup-required dashboard; it does
-not start setup automatically.
-
-Before pairing again, also forget the Linux host from the iPhone in
-**Settings → Bluetooth**, because Linux-side cleanup cannot remove the entry
-stored by iOS. Do not delete daemon configuration, bonds, or audio rules
-directly.
-
-Deleting this plugin directory cannot perform daemon cleanup and may leave a
-service, pairing, configuration, or WirePlumber rule behind.
-
-For a configured integration, use the dashboard's small **Remove integration**
-icon in the configured-device row before deleting the plugin. Both removal
-choices delegate service, configuration, audio-policy, WirePlumber, and
-Linux-side pairing cleanup to `ancs-bridge teardown --forget-device`. Also
-forget **“omarchy”** in iPhone **Settings → Bluetooth** afterward.
-
-After cleanup is verified as unconfigured, inactive, and disabled, the
-`Remove device & service` choice opens a plain terminal and offers copyable
-`sudo pacman -R ancs-bridge`. Review and run it yourself, then review pacman's
-transaction before confirming. The plugin does not execute sudo or verify
-package removal. Package removal remains separate from deleting the Omarchy
-plugin itself.
-
-## Privacy
-
-The plugin retains operational metadata only: states, addresses, timestamps,
-and stable reason/error codes. It does not log, persist, display, or inspect
-notification titles, bodies, app identifiers, or payloads.
+See the daemon's [CLI and cleanup documentation](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e07060245f939f0a2fc0dbe18de10be2ba4/README.md#integration)
+and the [package guide](docs/daemon-package.md) for package removal details.
