@@ -50,8 +50,8 @@ On 2026-11-23 the human approved the
 [exact 0.2.0 recipe and source](https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/13#issuecomment-7098677492).
 Recipe commit `2c61b5ef421366892e10046411dc34af18fd182c` produces Arch package
 `0.2.0-1` from source `7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab` (machine API
-1). The widget requires that version/API; disposable package validation and
-the release gate remain in #13.
+1). The widget requires that version/API. See [#13's disposable package
+validation record](../validation/local-package-0.2.0.md).
 
 ## Consequences
 

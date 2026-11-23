@@ -16,6 +16,11 @@ time/disk space are required. `--syncdeps --install` asks pacman to install
 missing dependencies and the resulting package, with an explicit privilege
 prompt in your terminal.
 
+**Rolling Arch build is blocked:** the reviewed recipe failed with Rust 1.100.0
+in its locked `bluer 0.17.3` dependency. See the
+[validation record](validation/local-package-0.2.0.md).
+Do not downgrade the host toolchain for this package.
+
 Run each step separately and stop on any error. Choose a fresh directory:
 
 ```sh
@@ -73,7 +78,7 @@ ancs-bridge version
 
 Use the plugin's confirmed integration cleanup before later package removal;
 see the [root README](../README.md). The plugin cannot verify success of package-manager prompts.
-The [previous package validation](validation/local-package.md) and
-[removal validation](validation/package-removal.md) concern the earlier
-0.1.0-2 package; they do not validate this recipe. Exact disposable Arch and
-release validation for 0.2.0-1 remain tracked in #13.
+See the [disposable Arch validation record](validation/local-package-0.2.0.md)
+for this exact recipe. The [previous package validation](validation/local-package.md)
+and [removal validation](validation/package-removal.md) concern the earlier
+0.1.0-2 package.

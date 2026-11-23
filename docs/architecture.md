@@ -275,9 +275,10 @@ broken ANCS/AirPods audio policy, content leakage, permanently dead restart/resu
 states, incompatible-API mutation, competing setup/production processes or
 unresolved cancel cleanup, or missing plugin-deletion warnings. Previously
 completed feature QA is not evidence that this full matrix or marketplace
-submission passed. #13 retains disposable Arch build and ownership verification
-for the reviewed package. Pin submission to an exact reviewed plugin commit and
-declared daemon version/API.
+submission passed. [#13's disposable Arch validation](validation/local-package-0.2.0.md)
+recorded a rolling-Arch build failure for the reviewed package. Resolve it before
+the final release checks. Pin submission to an exact reviewed plugin commit
+and declared daemon version/API.
 
 ## Development workflow
 

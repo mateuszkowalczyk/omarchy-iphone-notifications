@@ -227,12 +227,13 @@ reversible exact-device audio suppression with working AirPods; content-free
 plugin state/logs/diagnostics; safe API incompatibility and cancellation; and no
 dead integration after component restart, suspend, or range loss.
 
-Publish a hardware alpha only with explicit tested-environment limits. Before
-release, complete #13's disposable Arch validation for the exact 0.2.0-1
-package and the remaining release gates, including fresh pairing and upgrade
-with an existing bond. Submit the source-only plugin pinned to an exact
-reviewed plugin commit and declared daemon version/API. Expand adapter/iOS
-support only after the same complete matrix passes.
+Publish a hardware alpha only with explicit tested-environment limits. The
+[disposable Arch validation for 0.2.0-1](validation/local-package-0.2.0.md)
+found a rolling-Arch build blocker. Resolve it before the final release checks,
+which remain separate and include fresh pairing and upgrade with an existing
+bond. Submit the source-only plugin pinned to an exact reviewed plugin commit
+and declared daemon version/API. Expand adapter/iOS support only after the
+same complete matrix passes.
 
 ## Related decisions
 
