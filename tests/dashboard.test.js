@@ -241,6 +241,17 @@ test("keeps a stopped service visible when daemon status is unavailable", () => 
   })).guidance, "The ancs-bridge user service is inactive. Start it from the next recovery workflow.")
 })
 
+test("an unknown service probe overrides saved stopped metadata and offers refresh guidance", () => {
+  const unknown = service({ serviceActive: false, serviceState: "unknown", serviceDisabled: true,
+    status: status({ state: "error", reasonCode: "daemon-not-running", stale: true }), uiState: "attention" })
+  const model = Dashboard.compactModel(unknown)
+  assert.equal(model.status, "SERVICE UNKNOWN")
+  assert.equal(model.icon, "󰽁")
+  assert.equal(model.tooltip, "The notification service status is unknown. Refresh to check again.")
+  assert.equal(Dashboard.viewModel(unknown).guidance, model.tooltip)
+  assert.equal(Dashboard.compactModel({ ...unknown, serviceState: "inactive" }).status, "STOPPED")
+})
+
 test("uses the agreed Nerd Font phone glyphs for dashboard states", () => {
   const icons = [
     Dashboard.barIcon(service({ uiState: "ready" })),

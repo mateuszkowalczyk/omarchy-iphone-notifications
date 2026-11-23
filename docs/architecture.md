@@ -71,9 +71,10 @@ Status mapping:
   `waiting-for-phone`, `waiting-for-services`, `subscribing`, `backoff` → `waiting`.
 - Fresh active `ready` → `ready`.
   `servicesResolved` is diagnostic metadata, not a separate readiness gate.
-- Missing/incompatible daemon, command errors, absent/stale status, inactive
-  configured service, or `error` → `attention`, with compact stopped/install/
-  upgrade handling. `waiting-for-authorization` gets explicit iPhone permission
+- Missing/incompatible daemon, command errors, absent/stale status, inactive or
+  unknown service state, or `error` → `attention`, with specific compact
+  guidance. Only a definitive inactive probe can produce `STOPPED`; an unknown
+  probe disables the toggle. `waiting-for-authorization` gets permission
   guidance rather than a destructive reset.
 
 The shared model may contain richer operational metadata than the compact panel
@@ -133,10 +134,12 @@ package-manager success from terminal launch or manage the restart itself.
 Setup, service control, reset, and removal are mutually exclusive. Always stop
 the production unit before setup, even when cached active state says inactive:
 an enabled unit may be restarting. Setup starts only after that stop succeeds.
-Successful setup plus explicit permission confirmation gates enable/start.
-The UI's immediate completion screen is separate from service startup and ANCS
-readiness; reconcile a delayed handoff before reporting failure. Retry checks
-compatibility again and repeats only enable/start, not setup. Cancellation
+Pairing Continue and confirmed service handoff each require a refresh started
+after the request. Successful setup plus explicit permission confirmation gates
+enable/start. The wizard retains confirmation across compatibility recovery.
+The immediate completion screen does not assert ANCS readiness; Done is
+available after the handoff settles. Retry checks compatibility again and
+repeats only enable/start, not setup. Cancellation
 sends the explicit cancel command, stops setup processes, and waits for exit/
 cleanup before freeing the workflow for another operation.
 

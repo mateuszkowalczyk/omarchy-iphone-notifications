@@ -59,6 +59,8 @@ Item {
     ? "Use the existing pairing?" : Setup.stepTitle(root.setupStep)
   readonly property string setupMessage: root.setupStep === "error"
     ? Setup.errorMessage(root.setupErrorCode) : Setup.stepMessage(root.setupStep)
+  readonly property bool setupDoneAvailable: root.setupStep === "complete" && !setupProcess.running
+    && !root.setupDependencyPending && !setupEnableProcess.running && !root.setupHandoffCheckPending
   property bool pairingResetActive: false
   property string pairingResetStep: "idle"
   property string pairingResetErrorCode: ""
@@ -94,6 +96,7 @@ Item {
   property double lastPowerCommandMs: 0
   readonly property int nextPowerRetryMs: Commands.backoffDelay(root.powerAttempt)
   readonly property bool serviceToggleAvailable: root.daemonAvailable && root.apiCompatible
+    && (root.serviceState === "active" || root.serviceState === "inactive")
     && !root.setupActive && !root.pairingResetActive && !root.removalActive
   readonly property bool serviceToggleChecked: root.serviceChanging ? root.serviceDesiredActive : root.serviceActive
 
@@ -159,10 +162,11 @@ Item {
 
   function checkSetupDependency() {
     if (!root.setupActive || root.setupDependencyPending || setupDoctorProcess.running
-      || (root.setupStep !== "install" && root.setupStep !== "checking")) return false
+      || (root.setupStep !== "install" && root.setupStep !== "checking"
+        && !(root.setupStep === "complete" && root.setupHandoffAuthorized))) return false
     root.setupDependencyPending = true
-    if (!root.refreshing || root.setupHandoffAuthorized) {
-      // A confirmed handoff retry must not reuse a version check begun before it.
+    if (!root.refreshing || root.setupPairingRequested || root.setupHandoffAuthorized) {
+      // A refresh begun before a pairing or handoff request cannot authorize it.
       root.setupDependencyQueued = root.refreshing
       root.refresh()
     }
@@ -184,10 +188,9 @@ Item {
       return root.checkSetupDependency()
     }
     if (root.setupStep === "allowNotifications") {
-      if (!root.apiCompatible) return false
       root.setupAllowConfirmed = true
       root.setupStep = "complete"
-      if (root.setupCompleteReceived && !setupProcess.running) root.startServiceAfterSetup()
+      if (root.setupCompleteReceived && !setupProcess.running) root.requestSetupHandoff()
       return true
     }
     return false
@@ -218,7 +221,7 @@ Item {
       } else {
         root.setupStep = "complete"
         if (!root.serviceActive || root.serviceEnabledState !== "enabled")
-          root.startServiceAfterSetup()
+          setupEnableProcess.running = true
       }
     } else if (root.status.state !== "unconfigured") {
       // Installing a replacement binary does not invalidate an existing setup.
@@ -362,7 +365,7 @@ Item {
   }
 
   function finishSetup() {
-    if (root.setupStep !== "complete" || setupProcess.running) return false
+    if (!root.setupDoneAvailable) return false
     root.setupActive = false
     root.setupStep = "idle"
     root.setupErrorCode = ""
@@ -374,15 +377,26 @@ Item {
     return true
   }
 
-  function startServiceAfterSetup() {
+  function requestSetupHandoff() {
     if (!root.setupActive || !root.setupCompleteReceived || !root.setupAllowConfirmed) return
     root.setupHandoffAuthorized = true
-    if (!root.apiCompatible) {
-      root.startSetupChecks()
+    if (!root.apiCompatible) root.startSetupChecks()
+    else root.checkSetupDependency()
+  }
+
+  function finishSetupProcess(exitCode) {
+    if (root.setupCancelRequested) {
+      root.finishCanceledSetupIfReady()
       return
     }
-    if (setupEnableProcess.running || root.setupHandoffCheckPending) return
-    setupEnableProcess.running = true
+    if (!root.setupActive) return
+    if (exitCode === 0 && root.setupCompleteReceived) {
+      if (root.setupAllowConfirmed) root.requestSetupHandoff()
+      else root.setupStep = "allowNotifications"
+    } else if (root.setupStep !== "error") {
+      root.setupErrorCode = "setup-failed"
+      root.setupStep = "error"
+    }
   }
 
   function finishSetupEnable(exitCode) {
@@ -847,7 +861,9 @@ Item {
     command: Commands.systemd("is-active")
     stderr: StdioCollector { id: serviceStderr; waitForEnd: true }
     onFailedToStart: root.finishServiceActiveCheck(127)
-    onExited: function(exitCode) { root.finishServiceActiveCheck(exitCode) }
+    onExited: function(exitCode, exitStatus) {
+      root.finishServiceActiveCheck(exitStatus === 0 ? exitCode : 127)
+    }
   }
 
   LaunchCheckedProcess {
@@ -923,21 +939,7 @@ Item {
     stdinEnabled: true
     stdout: SplitParser { onRead: function(line) { root.handleSetupLine(line) } }
     stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) {
-      if (root.setupCancelRequested) {
-        root.finishCanceledSetupIfReady()
-        return
-      }
-      if (!root.setupActive) return
-      if (exitCode === 0 && root.setupCompleteReceived) {
-        if (root.setupAllowConfirmed) root.startServiceAfterSetup()
-        else root.setupStep = "allowNotifications"
-      }
-      else if (root.setupStep !== "error") {
-        root.setupErrorCode = "setup-failed"
-        root.setupStep = "error"
-      }
-    }
+    onExited: function(exitCode) { root.finishSetupProcess(exitCode) }
   }
 
   LaunchCheckedProcess {

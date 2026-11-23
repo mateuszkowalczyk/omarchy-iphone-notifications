@@ -619,6 +619,7 @@ Panel {
 
         Button {
           visible: root.setupStep === "complete"
+          enabled: !!(root.bridgeService && root.bridgeService.setupDoneAvailable)
           text: "Done"
           foreground: root.contentForeground
           fontFamily: Style.font.family

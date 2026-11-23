@@ -18,6 +18,7 @@ const service = read("Service.qml")
 function controller(overrides = {}) {
   const context = { Contract, Commands, root: {
     setupActive: true, daemonAvailable: false, apiCompatible: false, setupStep: "install",
+    setupHandoffAuthorized: false,
     setupBusy: false, setupHandoffMaxChecks: 2, reconcilePairingReset() {}, reconcileRemoval() {},
     ...overrides
   }, writes: [], deferred: [] }
@@ -37,12 +38,15 @@ function controller(overrides = {}) {
     stop() { this.running = false }
   }
   vm.createContext(context)
+  const doneAvailable = service.match(/readonly property bool setupDoneAvailable: ([^\n]+(?:\n    &&[^\n]+)*)/)[1]
+  Object.defineProperty(context.root, "setupDoneAvailable", { get: () => vm.runInContext(doneAvailable, context) })
   for (const name of ["startSetupChecks", "checkSetupDependency", "finishSetupDependencyCheck",
     "refresh", "startPendingRefresh", "parseVersionResult", "finishVersionCheck",
     "beginDataRefresh", "finishDataRefresh", "finishStatusCheck", "finishServiceActiveCheck",
     "finishServiceEnabledCheck", "handleStatusLine", "parseStatusResult", "handleDoctor",
     "continueSetup", "beginSetupProcess", "handleSetupLine", "confirmPairing", "cancelSetup",
-    "resetCanceledSetup", "finishCanceledSetupIfReady", "startServiceAfterSetup", "finishSetupEnable",
+    "resetCanceledSetup", "finishCanceledSetupIfReady", "requestSetupHandoff", "finishSetupProcess",
+    "finishSetup", "finishSetupEnable",
     "reconcileSetupHandoff", "resetSetupHandoffCheck", "retrySetup"]) {
     const start = service.indexOf(`  function ${name}(`)
     assert.notEqual(start, -1)
@@ -129,7 +133,7 @@ test("missing and incompatible daemons can reach and stay on the pinned install 
   }
 })
 
-test("a compatible fresh install continues to prep and checks again before stopping the service", () => {
+test("pairing Continue cannot reuse compatibility evidence from a pre-Continue refresh", () => {
   const c = controller()
   c.root.startSetupChecks()
   reportVersion(c)
@@ -140,7 +144,14 @@ test("a compatible fresh install continues to prep and checks again before stopp
   c.root.handleDoctor(0, read("tests/fixtures/doctor-pass.json"))
   assert.equal(c.root.setupStep, "pairingReset")
   assertNoPairingMutation(c)
+  c.root.refresh()
+  reportVersion(c)
   assert.equal(c.root.continueSetup(), true)
+  reportStatus(c, read("tests/fixtures/status-unconfigured.json"))
+  assert.equal(c.root.setupStep, "checking")
+  assertNoPairingMutation(c)
+  c.deferred.shift()()
+  assert.equal(c.versionProcess.running, true)
   assertNoPairingMutation(c)
   reportVersion(c, '{"apiVersion":1,"version":"0.1.0"}')
   assert.equal(c.root.setupStep, "install")
@@ -220,11 +231,69 @@ test("fresh-pair and existing-bond fixtures send the same exact JSONL commands",
   }
 })
 
+test("permission confirmation survives loss of compatibility before or after setup exits", () => {
+  for (const setupRunning of [false, true]) {
+    const c = controller({ apiCompatible: false, setupStep: "allowNotifications",
+      setupCompleteReceived: true })
+    c.setupProcess.running = setupRunning
+    assert.equal(c.root.continueSetup(), true)
+    assert.equal(c.root.setupAllowConfirmed, true)
+    if (setupRunning) {
+      assert.equal(c.root.setupStep, "complete")
+      assert.equal(c.setupEnableProcess.running, false)
+      assert.equal(c.root.finishSetup(), false)
+      assert.equal(c.versionProcess.running, false)
+      c.setupProcess.running = false
+      c.root.finishSetupProcess(0)
+    }
+    assert.equal(c.root.setupStep, "install")
+    assert.equal(c.root.setupCompleteReceived, true)
+    assertNoPairingMutation(c)
+    reportVersion(c, '{"apiVersion":1,"version":"0.1.0"}')
+    assert.equal(c.root.setupStep, "install")
+    assertNoPairingMutation(c)
+    c.root.checkSetupDependency()
+    reportVersion(c)
+    reportStatus(c, read("tests/fixtures/status-ready-stale.json"))
+    assert.equal(c.root.setupStep, "complete")
+    assert.equal(c.root.finishSetup(), false)
+    assert.equal(c.setupEnableProcess.running, true)
+    assert.equal(c.setupDoctorProcess.running, false)
+    assert.equal(c.setupStopProcess.running, false)
+    assert.equal(c.setupProcess.running, false)
+    c.setupEnableProcess.running = false
+    c.root.finishSetupEnable(0)
+    assert.equal(c.root.finishSetup(), true)
+  }
+})
+
+test("permission confirmation does not authorize handoff if setup exits unsuccessfully", () => {
+  const c = controller({ apiCompatible: false, setupStep: "allowNotifications",
+    setupCompleteReceived: true })
+  c.setupProcess.running = true
+  assert.equal(c.root.continueSetup(), true)
+  c.setupProcess.running = false
+  c.root.finishSetupProcess(1)
+  assert.equal(c.root.setupStep, "error")
+  assert.equal(c.root.setupErrorCode, "setup-failed")
+  assert.equal(c.root.setupHandoffAuthorized, false)
+  assertNoPairingMutation(c)
+})
+
 test("handoff Retry checks a fresh compatible daemon and retains pairing and permission", () => {
   const c = controller({ apiCompatible: true, setupStep: "allowNotifications",
     setupCompleteReceived: true })
   const configured = read("tests/fixtures/status-ready-stale.json")
+  c.root.refresh()
+  reportVersion(c)
   assert.equal(c.root.continueSetup(), true)
+  reportStatus(c, configured)
+  assert.equal(c.root.finishSetup(), false)
+  c.deferred.shift()()
+  assert.equal(c.versionProcess.running, true)
+  assertNoPairingMutation(c)
+  reportVersion(c)
+  reportStatus(c, configured)
   assert.equal(c.setupEnableProcess.running, true)
   c.setupEnableProcess.running = false
   c.root.finishSetupEnable(1)
@@ -305,17 +374,21 @@ for (const [processId, errorCode] of [
       const qml = path.join(dir, "shell.qml")
       fs.writeFileSync(qml, `import QtQuick
 import Quickshell
+import "lib/Dashboard.js" as Dashboard
 ShellRoot {
   Service { id: bridge }
   Timer {
     property int phase: 0
     property string wizardError: ""
+    property var serviceObservation: null
     interval: 20
     repeat: true
     running: true
     onTriggered: {
       if (bridge.refreshing) return
       if (phase === 0) {
+        serviceObservation = [Dashboard.compactModel(bridge).status, bridge.serviceToggleAvailable]
+        if (bridge.serviceState === "unknown") serviceObservation.push(bridge.toggleService())
         bridge.beginSetup()
         phase = 1
       } else if (phase === 1) {
@@ -338,7 +411,7 @@ ShellRoot {
         phase = 3
       } else {
         console.log("REFRESH_RESULT " + JSON.stringify([wizardError,
-          bridge.pairingResetActive, bridge.removalStep, bridge.removalErrorCode]))
+          bridge.pairingResetActive, bridge.removalStep, bridge.removalErrorCode, serviceObservation]))
         Qt.quit()
       }
     }
@@ -355,7 +428,11 @@ ShellRoot {
       assert.equal(result.status, 0, output)
       const match = output.match(/REFRESH_RESULT (\[[^\n]+\])/)
       assert.ok(match, output)
-      assert.deepEqual(JSON.parse(match[1]), [errorCode, false, "error", "removal-verification-failed"])
+      const serviceObservation = processId === "serviceProcess"
+        ? ["SERVICE UNKNOWN", false, false]
+        : [processId === "statusProcess" ? "STOPPED" : "SETUP REQUIRED", true]
+      assert.deepEqual(JSON.parse(match[1]),
+        [errorCode, false, "error", "removal-verification-failed", serviceObservation])
       assert.equal(fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "", "")
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })

@@ -41,6 +41,7 @@ The bar icon uses the active theme's foreground and Nerd Font cellphone glyphs:
 | Waiting or starting | `cellphone_off` | `WAITING` |
 | Unconfigured | `cellphone_cog` | `SETUP REQUIRED` |
 | Stopped service | `cellphone_off` | `STOPPED` |
+| Unknown service state | `cellphone_information` | `SERVICE UNKNOWN` |
 | Bluetooth off, error, stale status, missing/incompatible daemon | `cellphone_information` | Attention or a specific install/upgrade/authorization requirement |
 
 Clicking toggles/summons the anchored panel through Omarchy. The bar has no
@@ -62,8 +63,9 @@ The service toggle starts/stops only the current `ancs-bridge.service` user
 process; it does not change whether the unit is enabled. A stopped integration
 retains its package, pairing, configuration, and audio policy, and remains
 recognizable after shell reload. The toggle is unavailable for a
-missing/incompatible daemon or conflicting operation. In-flight operations are
-busy; failures give fixed guidance and restore the previous desired state.
+missing/incompatible daemon, an unknown service state, or a conflicting
+operation. In-flight operations are busy; failures give fixed guidance and
+restore the previous desired state.
 Starting remains waiting until the service is active and daemon status is fresh.
 
 For `advertising` and `waiting-for-phone`, waiting guidance is exactly two lines:
@@ -88,8 +90,8 @@ The wizard replaces dashboard content with one short step at a time.
    package manager. If upgrading a configured integration, keep the existing
    pairing and configuration, manually restart the user service if it was
    running, and return to the dashboard. Only an unconfigured compatible
-   daemon with successful checks proceeds to pairing preparation. Setup
-   rechecks compatibility and configuration before starting pairing.
+   daemon with successful checks proceeds to pairing preparation. After the user
+   chooses Continue, a new refresh verifies compatibility and configuration.
 2. **Prepare for pairing:** if this iPhone was paired before, instruct the user
    to remove the old pairing on Omarchy and iPhone, and wait for Continue.
    Existing pairing reuse is safe only when daemon diagnostics prove ANCS
@@ -104,13 +106,14 @@ The wizard replaces dashboard content with one short step at a time.
    For an existing bond, ask the user to confirm reuse without an iPhone
    passkey prompt.
 5. **Allow notifications:** tell the user to tap **Allow** on the iPhone and
-   wait for explicit confirmation in the panel. Keep this step visible until
-   confirmation. Service startup requires both permission confirmation and
-   successful daemon setup completion.
+   wait for explicit confirmation in the panel. The wizard keeps that confirmation
+   if compatibility is lost. Service startup requires confirmed permission,
+   a successful setup exit, and a new compatibility check.
 6. **Complete:** show `All set!` and `Your iPhone will connect shortly.` immediately
    after permission confirmation, with service enable/start happening in the
    background when setup has successfully exited. This is not a claim that ANCS
    is ready; only fresh runtime status makes the dashboard `READY`.
+   Done becomes available after the service handoff settles.
 
 Malformed JSONL, unexpected exit, rejection, timeout, and check failures produce
 short actionable messages with Retry/Cancel, never raw diagnostics. Cancel waits
