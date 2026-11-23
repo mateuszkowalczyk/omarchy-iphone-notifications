@@ -26,7 +26,7 @@ release obligations, not completed claims.
   Intel Bluetooth controller, and a physical iPhone. Other adapters remain
   experimental until they pass the same complete hardware matrix.
 - Requires exactly `ancs-bridge` 0.2.0 and machine API 1. The reviewed local
-  package is `0.2.0-1`; see the [package guide](daemon-package.md) for
+  package is `0.2.0-2`; see the [package guide](daemon-package.md) for
   immutable recipe and source revisions. Do not follow a moving branch.
 - No notification actions, replies, history, filters, multiple phones, media
   control, Apple Media Service, MAP/SMS, or non-Omarchy frontends.
@@ -227,11 +227,11 @@ reversible exact-device audio suppression with working AirPods; content-free
 plugin state/logs/diagnostics; safe API incompatibility and cancellation; and no
 dead integration after component restart, suspend, or range loss.
 
-Publish a hardware alpha only with explicit tested-environment limits. Before
-release, complete #13's disposable Arch validation for the exact 0.2.0-1
-package and the remaining release gates, including fresh pairing and upgrade
-with an existing bond. Submit the source-only plugin pinned to an exact
-reviewed plugin commit and declared daemon version/API. Expand adapter/iOS
+Publish a hardware alpha only with explicit tested-environment limits. The
+[disposable rolling Arch validation for 0.2.0-2](validation/local-package-0.2.0-2.md)
+does not replace the remaining release checks, including fresh pairing and
+upgrade with an existing bond. Submit the source-only plugin pinned to an
+exact reviewed plugin commit and declared daemon version/API. Expand adapter/iOS
 support only after the same complete matrix passes.
 
 ## Related decisions

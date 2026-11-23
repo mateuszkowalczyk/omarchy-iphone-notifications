@@ -79,9 +79,9 @@ function assertNoPairingMutation(c) {
 test("public recipe is pinned separately from daemon source with no duplicate recipe", () => {
   assert.equal(fs.existsSync(path.join(__dirname, "../packaging/ancs-bridge/PKGBUILD")), false)
   const guide = read("docs/daemon-package.md")
-  assert.match(guide, /7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab/)
-  assert.match(guide, /0\.2\.0-1/)
-  assert.equal(Commands.INSTALL_RECIPE_COMMIT, "2c61b5ef421366892e10046411dc34af18fd182c")
+  assert.match(guide, /e19e2869441646d72f3a4090270e98e4cf368fc6/)
+  assert.match(guide, /0\.2\.0-2/)
+  assert.equal(Commands.INSTALL_RECIPE_COMMIT, "2eb58959d155f14677d49a656f5665a7ac3cebd0")
   assert.match(guide, new RegExp(Commands.INSTALL_RECIPE_COMMIT))
   assert.ok(Commands.INSTALL_INSTRUCTIONS.includes("git checkout --detach " + Commands.INSTALL_RECIPE_COMMIT + " &&"))
   assert.doesNotMatch(Commands.INSTALL_INSTRUCTIONS, /omarchy-iphone-notifications\.git|refs\/heads|refs\/tags|git pull/)
