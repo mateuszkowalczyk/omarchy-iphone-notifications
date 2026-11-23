@@ -6,6 +6,7 @@ const test = require("node:test")
 const Commands = require("../lib/Commands.js")
 const Contract = require("../lib/Contract.js")
 const IntegrationRemoval = require("../lib/IntegrationRemoval.js")
+const PairingReset = require("../lib/PairingReset.js")
 
 const source = fs.readFileSync(path.join(__dirname, "../Service.qml"), "utf8")
 
@@ -24,16 +25,19 @@ function controller(launch = () => {}) {
     const expression = source.match(new RegExp(`readonly property bool ${name}: ([\\s\\S]*?)(?=\\n  (?:readonly |property |\\n))`))[1]
     Object.defineProperty(root, name, { get() { return vm.runInContext(expression, context) } })
   }
-  const context = vm.createContext({ root, Commands, Contract, IntegrationRemoval,
-    PairingReset: { eligible: () => true },
+  const context = vm.createContext({ root, Commands, Contract, IntegrationRemoval, PairingReset,
     Quickshell: { execDetached(argv) { context.launches.push(Array.from(argv)); launch() } },
     launches: [], removalProcess: { running: false }, serviceControlProcess: { running: false },
+    pairingResetProcess: { running: false },
+    pairingResetTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } },
     removalTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } },
     removalProcessTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } }
   })
   for (const name of ["beginRemoval", "confirmRemoval", "cancelRemoval", "retryRemoval",
     "backFromRemoval", "finishRemoval", "resetRemovalState", "handleRemovalExit",
-    "startRemovalMonitor", "checkRemovalProcess", "reconcileRemoval", "beginSetup", "toggleService", "beginPairingReset", "parseVersionResult"]) {
+    "startRemovalMonitor", "checkRemovalProcess", "reconcileRemoval", "beginSetup", "toggleService",
+    "beginPairingReset", "retryPairingReset", "handlePairingResetExit", "reconcilePairingReset",
+    "parseVersionResult"]) {
     const start = source.indexOf(`  function ${name}(`)
     assert.notEqual(start, -1)
     const end = source.indexOf("\n  }", start) + 4
@@ -184,7 +188,7 @@ test("failure, invalid verification and bounded timeout block package removal; r
 })
 
 test("incompatible or missing post-teardown daemon cannot provide successful verification", () => {
-  for (const [code, output] of [[127, ""], [0, '{"apiVersion":2,"version":"0.1.0"}'], [0, "bad"]]) {
+  for (const [code, output] of [[127, ""], [0, '{"apiVersion":1,"version":"0.1.0"}'], [0, '{"apiVersion":2,"version":"0.2.0"}'], [0, "bad"]]) {
     const c = controller()
     teardown(c, true)
     cleaned(c)
@@ -194,6 +198,53 @@ test("incompatible or missing post-teardown daemon cannot provide successful ver
     assert.equal(c.root.removalStep, "error")
     assert.equal(c.launches.length, 0)
   }
+})
+
+test("incompatibility blocks service control, teardown confirmation and teardown retries", () => {
+  const c = controller()
+  assert.equal(c.root.beginRemoval(), true)
+  c.root._versionOutput = '{"apiVersion":1,"version":"0.1.0"}'
+  assert.equal(c.root.parseVersionResult(0), false)
+  assert.equal(c.root.confirmRemoval(false), false)
+  c.root.removalStep = "error"
+  assert.equal(c.root.retryRemoval(), false)
+  c.root.removalActive = false
+  assert.equal(c.root.toggleService(), false)
+  assert.equal(c.root.beginPairingReset(), false)
+  c.root.pairingResetActive = true
+  c.root.pairingResetStep = "error"
+  assert.equal(c.root.retryPairingReset(), false)
+  assert.equal(c.removalProcess.running, false)
+  assert.equal(c.pairingResetProcess.running, false)
+  assert.equal(c.serviceControlProcess.running, false)
+})
+
+test("0.2.0 missing bond recovery waits for verified daemon-owned teardown", () => {
+  const c = controller()
+  const fixture = name => fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8")
+  c.root._versionOutput = fixture("version.json")
+  assert.equal(c.root.parseVersionResult(0), true)
+  const ready = Contract.parseStatus(fixture("status-ready-live.json"))
+  c.root.status = Contract.statusForFixture({ ...ready, state: "error",
+    reasonCode: "configured-device-not-bonded", connected: false, servicesResolved: false,
+    ancsAvailable: false, subscribed: false })
+  assert.equal(c.root.beginPairingReset(), true)
+  assert.equal(c.pairingResetProcess.running, true)
+  c.pairingResetProcess.running = false
+  c.root.handlePairingResetExit(0)
+  assert.equal(c.root.pairingResetStep, "verifying")
+  c.root.status = Contract.parseStatus(fixture("status-unconfigured.json"))
+  c.root.pairingResetMaxChecks = 5
+  c.root.reconcilePairingReset()
+  assert.equal(c.root.pairingResetStep, "verifying")
+  c.root.serviceState = "inactive"
+  c.root.reconcilePairingReset()
+  assert.equal(c.root.pairingResetStep, "verifying")
+  c.root.serviceEnabledState = "disabled"
+  c.root.reconcilePairingReset()
+  assert.equal(c.root.pairingResetActive, false)
+  assert.equal(c.root.pairingResetStep, "idle")
+  assert.equal(c.root.setupActive, false)
 })
 
 test("conflicting operations remain excluded throughout removal, including confirmation/error/completion", () => {

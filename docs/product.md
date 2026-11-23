@@ -25,12 +25,9 @@ release obligations, not completed claims.
 - Initial compatibility target: Omarchy 4, Quickshell 0.3, BlueZ 5.87, the tested
   Intel Bluetooth controller, and a physical iPhone. Other adapters remain
   experimental until they pass the same complete hardware matrix.
-- Current implementation baseline: daemon machine API v1 at reviewed commit
-  `c4544e0` (package version `0.1.0`). This is temporary; before release, a
-  separate review must select the then-current compatible exact daemon revision
-  and revalidate affected behavior. Never follow a moving branch.
-  The human chose to wait for a newer stable release on 2026-10-17; no
-  unreleased replacement revision is approved.
+- Requires exactly `ancs-bridge` 0.2.0 and machine API 1. The reviewed local
+  package is `0.2.0-1`; see the [package guide](daemon-package.md) for
+  immutable recipe and source revisions. Do not follow a moving branch.
 - No notification actions, replies, history, filters, multiple phones, media
   control, Apple Media Service, MAP/SMS, or non-Omarchy frontends.
 
@@ -84,15 +81,15 @@ Setup is an explicit action from the existing dashboard (including install or
 upgrade required states), not a separate window or automatic onboarding popup.
 The wizard replaces dashboard content with one short step at a time.
 
-1. **Setup checks:** check daemon presence/API, Bluetooth, and system readiness
-   behind one `Checking your setup` screen. If the daemon is missing, offer a
-   visible-terminal, copyable workflow for reviewing the publicly accessible
-   `ancs-bridge` PKGBUILD and building/installing the pacman-managed package
-   locally with `makepkg`; tell the user to return afterward. Detect completion
-    without controlling the package manager. Successful checks proceed directly
-    to pairing preparation;
-   there is no extra checks-success confirmation screen. Failures offer a
-   plain-language action, retry, or cancel.
+1. **Setup checks:** check exact daemon version/API, configuration, and system
+   readiness. Missing or incompatible daemons get a visible-terminal, copyable
+   workflow to review the pinned `ancs-bridge` PKGBUILD and build/install the
+   pacman-managed package locally with `makepkg`. The plugin never controls the
+   package manager. If upgrading a configured integration, keep the existing
+   pairing and configuration, manually restart the user service if it was
+   running, and return to the dashboard. Only an unconfigured compatible
+   daemon with successful checks proceeds to pairing preparation. Setup
+   rechecks compatibility and configuration before starting pairing.
 2. **Prepare for pairing:** if this iPhone was paired before, instruct the user
    to remove the old pairing on Omarchy and iPhone, and wait for Continue.
    Existing pairing reuse is safe only when daemon diagnostics prove ANCS
@@ -104,6 +101,8 @@ The wizard replaces dashboard content with one short step at a time.
    **Pair** on the iPhone first, then **Confirm pairing** in the panel. Offer
    Reject and Cancel; after confirmation proceed directly to notification
    permission, without an extra waiting screen.
+   For an existing bond, ask the user to confirm reuse without an iPhone
+   passkey prompt.
 5. **Allow notifications:** tell the user to tap **Allow** on the iPhone and
    wait for explicit confirmation in the panel. Keep this step visible until
    confirmation. Service startup requires both permission confirmation and
@@ -216,11 +215,11 @@ plugin state/logs/diagnostics; safe API incompatibility and cancellation; and no
 dead integration after component restart, suspend, or range loss.
 
 Publish a hardware alpha only with explicit tested-environment limits. Before
-release, update the temporary `ancs-bridge` 0.1.0 baseline through the separate
-pre-release revision review, complete all blockers, and validate the selected
-candidate. Submit the source-only plugin pinned to an exact reviewed plugin
-commit and declared daemon API. Expand adapter/iOS support only after the same
-complete matrix passes.
+release, complete #13's disposable Arch validation for the exact 0.2.0-1
+package and the remaining release gates, including fresh pairing and upgrade
+with an existing bond. Submit the source-only plugin pinned to an exact
+reviewed plugin commit and declared daemon version/API. Expand adapter/iOS
+support only after the same complete matrix passes.
 
 ## Related decisions
 
