@@ -34,6 +34,7 @@ ShellRoot {
     property bool setupActive: false
     property bool serviceChanging: false
     property bool pairingResetActive: false
+    property bool actionCheckQueued: false
     property var status: ({ state: "ready", deviceAddress: "AA:BB:CC:DD:EE:FF", stale: false })
     property string serviceState: "active"
     property string serviceEnabledState: "enabled"
@@ -48,6 +49,10 @@ ShellRoot {
     ${timer}
     Timer { id: removalTimer; interval: 10; onTriggered: root.refresh() }
     function refresh() { root.refreshes += 1 }
+    function requestActionRefresh() {
+      if (root.removalStep === "checking") root.launchRemovalTeardown()
+      else root.refresh()
+    }
     function report() {
       console.log("REMOVAL_RESULT " + JSON.stringify({ step: removalStep,
         code: removalErrorCode, exitCode: removalExitCode, exitStatus: removalExitStatus,

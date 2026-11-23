@@ -41,7 +41,7 @@ function controller(overrides = {}) {
   const doneAvailable = service.match(/readonly property bool setupDoneAvailable: ([^\n]+(?:\n    &&[^\n]+)*)/)[1]
   Object.defineProperty(context.root, "setupDoneAvailable", { get: () => vm.runInContext(doneAvailable, context) })
   for (const name of ["startSetupChecks", "checkSetupDependency", "finishSetupDependencyCheck",
-    "refresh", "startPendingRefresh", "parseVersionResult", "finishVersionCheck",
+    "refresh", "startPendingRefresh", "requestActionRefresh", "finishMutationCheck", "parseVersionResult", "finishVersionCheck",
     "beginDataRefresh", "finishDataRefresh", "finishStatusCheck", "finishServiceActiveCheck",
     "finishServiceEnabledCheck", "handleStatusLine", "parseStatusResult", "handleDoctor",
     "continueSetup", "beginSetupProcess", "handleSetupLine", "confirmPairing", "cancelSetup",

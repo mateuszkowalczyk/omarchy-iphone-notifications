@@ -64,9 +64,11 @@ process; it does not change whether the unit is enabled. A stopped integration
 retains its package, pairing, configuration, and audio policy, and remains
 recognizable after shell reload. The toggle is unavailable for a
 missing/incompatible daemon, an unknown service state, or a conflicting
-operation. In-flight operations are busy; failures give fixed guidance and
-restore the previous desired state.
-Starting remains waiting until the service is active and daemon status is fresh.
+operation. Before changing the service, the widget rechecks compatibility and
+whether the unit is active. A successful command followed by an unavailable
+probe leaves the state unknown until it can be checked; it is not reported as a
+command failure. Starting remains waiting until the service is active and
+daemon status is fresh.
 
 For `advertising` and `waiting-for-phone`, waiting guidance is exactly two lines:
 
@@ -140,9 +142,10 @@ configured phone, `state: error`, and `reasonCode: configured-device-not-bonded`
 Never expose this destructive action for ordinary waiting, disconnection,
 authorization, backoff, stale status, or missing/incompatible daemon states.
 
-Explain that the saved pairing is missing. The explicit action immediately runs
-daemon teardown with device forgetting; no redundant confirmation screen is
-shown. Cleanup owns service stop/disable, configuration/audio-policy removal,
+Explain that the saved pairing is missing. The explicit action rechecks
+compatibility and whether the same phone still has a missing bond, then runs
+daemon teardown with device forgetting. There is no second confirmation.
+Cleanup owns service stop/disable, configuration/audio-policy removal,
 WirePlumber restoration, and only that phone's Linux-side bond.
 
 Report success only after the daemon is `unconfigured` and its user service is
@@ -168,11 +171,12 @@ Opening it shows a short non-technical confirmation:
   with normal pacman transaction confirmation.
 - **Cancel:** return without changing system state.
 
-Both confirmed choices use `ancs-bridge teardown --forget-device` and verify
-unconfigured/inactive/disabled state. No cancellation or premature success is
-offered once teardown starts. Failure gives Retry/Back and preserves the chosen
-package-removal mode. Shared service state preserves truthful progress when the
-panel closes/reopens.
+After confirmation or Retry, the widget rechecks compatibility and that the
+selected phone is still configured before running `ancs-bridge teardown
+--forget-device`. A successful teardown is followed by verification of
+unconfigured/inactive/disabled state. Retry can recheck that result without
+running successful teardown again. The chosen package-removal mode and
+progress survive panel close/reopen; cleanup cannot be canceled while running.
 
 Completion confirms Linux-side pairing removal, tells the user to forget
 **“omarchy”** in iPhone **Settings → Bluetooth**, and explains that the Omarchy

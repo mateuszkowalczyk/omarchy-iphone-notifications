@@ -143,9 +143,16 @@ repeats only enable/start, not setup. Cancellation
 sends the explicit cancel command, stops setup processes, and waits for exit/
 cleanup before freeing the workflow for another operation.
 
+Service toggle, integration removal, and missing-bond reset require a read-only
+refresh started after the user action. Check compatibility and the relevant
+unit state or selected phone identity before making changes. A failed active
+probe after successful start/stop keeps the outcome unknown until a definitive
+probe can reconcile it.
+
 Reset and removal share the public teardown boundary but retain separate UI
 state. A zero exit alone is not success: reconcile validated `unconfigured`
-status and inactive/disabled user-unit state. Bounded verification failure or
+status and inactive/disabled user-unit state from a post-exit refresh. Retry can
+recheck an already successful teardown. Bounded verification failure or
 timeout gives fixed Retry/Back guidance. Teardown progress lives in the shared
 service and survives panel close/reopen; running teardown is not cancellable
 from the panel. Never delete daemon configuration, bonds, service state, or

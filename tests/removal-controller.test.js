@@ -7,44 +7,78 @@ const Commands = require("../lib/Commands.js")
 const Contract = require("../lib/Contract.js")
 const IntegrationRemoval = require("../lib/IntegrationRemoval.js")
 const PairingReset = require("../lib/PairingReset.js")
+const Dashboard = require("../lib/Dashboard.js")
 
 const source = fs.readFileSync(path.join(__dirname, "../Service.qml"), "utf8")
+const fixture = name => fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8")
+const ready = Contract.parseStatus(fixture("status-ready-live.json"))
 
 // Exercise actual service methods; all external effects are inert spies.
 function controller(launch = () => {}) {
   const root = {
     daemonAvailable: true, apiCompatible: true,
-    status: { state: "ready", deviceAddress: "AA:BB:CC:DD:EE:FF", stale: false },
+    status: ready,
     removalActive: false, removalStep: "idle", removalMaxChecks: 5,
     removalNoticeAfterMs: 30000,
     setupActive: false, serviceChanging: false, pairingResetActive: false,
-    serviceState: "active", serviceEnabledState: "enabled", commandError: "",
-    refresh() { this.refreshCalls = (this.refreshCalls || 0) + 1 }
+    serviceActive: true, serviceState: "active", serviceEnabledState: "enabled",
+    serviceControlAction: "", serviceControlError: "", commandError: "",
+    reconcileSetupHandoff() {}, finishSetupDependencyCheck() {}
   }
+  Object.defineProperty(root, "uiState", { get() {
+    return Contract.uiStateFor(root.status, root.daemonAvailable, root.apiCompatible, root.serviceActive, root.commandError)
+  } })
   for (const name of ["removalAvailable", "serviceToggleAvailable", "pairingResetAvailable"]) {
     const expression = source.match(new RegExp(`readonly property bool ${name}: ([\\s\\S]*?)(?=\\n  (?:readonly |property |\\n))`))[1]
     Object.defineProperty(root, name, { get() { return vm.runInContext(expression, context) } })
   }
   const context = vm.createContext({ root, Commands, Contract, IntegrationRemoval, PairingReset,
     Quickshell: { execDetached(argv) { context.launches.push(Array.from(argv)); launch() } },
+    deferred: [], Qt: { callLater(fn) { context.deferred.push(fn) } },
     launches: [], removalProcess: { running: false }, serviceControlProcess: { running: false },
     pairingResetProcess: { running: false },
+    versionProcess: { running: false }, statusProcess: { running: false },
+    serviceProcess: { running: false }, serviceEnabledProcess: { running: false },
     pairingResetTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } },
     removalTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } },
     removalProcessTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } }
   })
   for (const name of ["beginRemoval", "confirmRemoval", "cancelRemoval", "retryRemoval",
     "backFromRemoval", "finishRemoval", "resetRemovalState", "handleRemovalExit",
-    "startRemovalMonitor", "checkRemovalProcess", "reconcileRemoval", "beginSetup", "toggleService",
+    "startRemovalMonitor", "checkRemovalProcess", "reconcileRemoval", "launchRemovalTeardown",
+    "beginSetup", "toggleService", "finishServiceControlCheck", "handleServiceControlExit",
     "beginPairingReset", "retryPairingReset", "handlePairingResetExit", "reconcilePairingReset",
-    "parseVersionResult"]) {
+    "requestActionRefresh", "finishMutationCheck", "finishTeardownCheck",
+    "refresh", "startPendingRefresh", "parseVersionResult", "finishVersionCheck",
+    "beginDataRefresh", "finishDataRefresh", "handleStatusLine", "parseStatusResult",
+    "finishStatusCheck", "finishServiceActiveCheck", "finishServiceEnabledCheck"]) {
     const start = source.indexOf(`  function ${name}(`)
     assert.notEqual(start, -1)
     const end = source.indexOf("\n  }", start) + 4
     vm.runInContext(source.slice(start, end), context)
     root[name] = context[name]
   }
+  root.refresh = function() { this.refreshCalls = (this.refreshCalls || 0) + 1 }
   return context
+}
+
+function reportVersion(c, output = fixture("version.json")) {
+  c.versionProcess.running = false
+  c.root._versionOutput = output
+  c.root.finishVersionCheck(0)
+}
+
+function reportData(c, activeExit, status = ready, enabled = "enabled") {
+  c.root.handleStatusLine(JSON.stringify(status))
+  c.root.finishStatusCheck(0)
+  c.root.finishServiceActiveCheck(activeExit)
+  c.root.finishServiceEnabledCheck(enabled)
+}
+
+function missingBond() {
+  return Contract.statusForFixture({ ...ready, state: "error",
+    reasonCode: "configured-device-not-bonded", connected: false, servicesResolved: false,
+    ancsAvailable: false, subscribed: false })
 }
 
 function cleaned(c) {
@@ -56,6 +90,7 @@ function cleaned(c) {
 function teardown(c, mode) {
   assert.equal(c.root.beginRemoval(), true)
   assert.equal(c.root.confirmRemoval(mode), true)
+  c.root.finishMutationCheck()
   c.removalProcess.running = false
   c.root.handleRemovalExit(0, 0)
 }
@@ -108,6 +143,9 @@ test("both modes teardown before verification; only package mode launches once a
     assert.equal(c.root.beginRemoval(), true)
     assert.equal(c.removalProcess.running, false)
     assert.equal(c.root.confirmRemoval(mode), true)
+    assert.equal(c.root.removalStep, "checking")
+    assert.equal(c.removalProcess.running, false)
+    c.root.finishMutationCheck()
     assert.equal(c.removalProcess.running, true)
     assert.equal(c.root.cancelRemoval(), false)
     assert.equal(c.root.confirmRemoval(!mode), false)
@@ -135,6 +173,7 @@ test("actual panel action copies only the approved instruction after verified pa
     c.root.beginRemoval()
     assert.equal(root.removalPackageReady, false)
     c.root.confirmRemoval(mode)
+    c.root.finishMutationCheck()
     root.activateRemovalAction()
     assert.equal(launches.length, 0)
     c.removalProcess.running = false
@@ -163,6 +202,7 @@ test("failure, invalid verification and bounded timeout block package removal; r
       const c = controller()
       c.root.beginRemoval()
       c.root.confirmRemoval(mode)
+      c.root.finishMutationCheck()
       c.removalProcess.running = false
       c.root.handleRemovalExit(failure === "teardown" ? 1 : 0, 0)
       cleaned(c)
@@ -176,11 +216,20 @@ test("failure, invalid verification and bounded timeout block package removal; r
       assert.equal(c.launches.length, 0)
       assert.equal(c.root.retryRemoval(), true)
       assert.equal(c.root.removalRemovePackage, mode)
-      c.removalProcess.running = false
-      c.root.handleRemovalExit(0, 0)
-      cleaned(c)
       c.root.commandError = ""
-      c.root.reconcileRemoval()
+      if (failure === "teardown") {
+        c.root.status = ready
+        c.root.finishMutationCheck()
+        assert.equal(c.removalProcess.running, true)
+        c.removalProcess.running = false
+        c.root.handleRemovalExit(0, 0)
+        cleaned(c)
+        c.root.reconcileRemoval()
+      } else {
+        cleaned(c)
+        c.root.finishMutationCheck()
+        assert.equal(c.removalProcess.running, false, "retry verified the existing teardown")
+      }
       assert.equal(c.root.removalStep, "complete")
       assert.equal(c.launches.length, mode ? 1 : 0)
     }
@@ -200,35 +249,159 @@ test("incompatible or missing post-teardown daemon cannot provide successful ver
   }
 })
 
-test("incompatibility blocks service control, teardown confirmation and teardown retries", () => {
+test("removal Confirm and Retry wait for a fresh compatible snapshot of the selected phone", () => {
   const c = controller()
+  c.root.refresh = c.refresh
+  c.root.refresh()
+  reportVersion(c)
+  const panel = panelController(c)
   assert.equal(c.root.beginRemoval(), true)
-  c.root._versionOutput = '{"apiVersion":1,"version":"0.1.0"}'
-  assert.equal(c.root.parseVersionResult(0), false)
-  assert.equal(c.root.confirmRemoval(false), false)
-  c.root.removalStep = "error"
+  panel.root.removalActionIndex = 1
+  panel.root.activateRemovalAction()
+  assert.equal(c.root.removalStep, "checking")
+  assert.equal(c.root.removalRemovePackage, true)
   assert.equal(c.root.retryRemoval(), false)
-  c.root.removalActive = false
   assert.equal(c.root.toggleService(), false)
-  assert.equal(c.root.beginPairingReset(), false)
-  c.root.pairingResetActive = true
-  c.root.pairingResetStep = "error"
-  assert.equal(c.root.retryPairingReset(), false)
+  assert.equal(c.root.beginSetup(), false)
+  reportData(c, 0)
   assert.equal(c.removalProcess.running, false)
+  assert.equal(c.root.removalStep, "checking")
+  c.deferred.shift()()
+  reportVersion(c, '{"apiVersion":1,"version":"0.1.0"}')
+  assert.equal(c.removalProcess.running, false)
+  assert.equal(c.root.removalStep, "error")
+  assert.equal(c.root.removalErrorCode, "compatible-daemon-required")
+  assert.match(IntegrationRemoval.stepMessage("error", c.root.removalErrorCode, true), /requires ancs-bridge 0\.2\.0/)
+
+  panel.root.removalActionIndex = 0
+  panel.root.activateRemovalAction()
+  reportVersion(c)
+  reportData(c, 0, { ...ready, deviceAddress: "FE:DC:BA:98:76:54" })
+  assert.equal(c.root.removalErrorCode, "cleanup-target-unavailable")
+  assert.equal(c.removalProcess.running, false)
+
+  panel.root.activateRemovalAction()
+  reportVersion(c)
+  reportData(c, 0)
+  assert.equal(c.root.removalStep, "cleaning")
+  assert.equal(c.root.removalRemovePackage, true)
+  assert.equal(c.removalProcess.running, true)
+  assert.equal(c.launches.length, 0)
+})
+
+test("verified removal ignores a cleanup snapshot begun before the process exited", () => {
+  const c = controller()
+  c.root.refresh = c.refresh
+  const unconfigured = Contract.parseStatus(fixture("status-unconfigured.json"))
+  c.root.beginRemoval()
+  c.root.confirmRemoval(true)
+  reportVersion(c)
+  reportData(c, 0)
+  assert.equal(c.removalProcess.running, true)
+  c.root.refresh()
+  reportVersion(c)
+  c.removalProcess.running = false
+  c.root.handleRemovalExit(0, 0)
+  reportData(c, 3, unconfigured, "disabled")
+  assert.equal(c.root.removalStep, "verifying")
+  assert.equal(c.launches.length, 0)
+  c.deferred.shift()()
+  reportVersion(c)
+  reportData(c, 3, unconfigured, "disabled")
+  assert.equal(c.root.removalStep, "complete")
+  assert.equal(c.launches.length, 1)
+})
+
+test("missing-bond reset revalidates both the daemon and missing-bond evidence", () => {
+  const c = controller()
+  c.root.refresh = c.refresh
+  c.root.status = missingBond()
+  assert.equal(c.root.beginPairingReset(), true)
+  assert.equal(c.root.pairingResetStep, "checking")
+  assert.equal(c.root.beginRemoval(), false)
   assert.equal(c.pairingResetProcess.running, false)
+  reportVersion(c, '{"apiVersion":1,"version":"0.1.0"}')
+  assert.equal(c.root.pairingResetErrorCode, "compatible-daemon-required")
+  assert.equal(c.pairingResetProcess.running, false)
+
+  assert.equal(c.root.retryPairingReset(), true)
+  reportVersion(c)
+  reportData(c, 0)
+  assert.equal(c.root.pairingResetErrorCode, "cleanup-target-unavailable")
+  assert.equal(c.pairingResetProcess.running, false)
+
+  assert.equal(c.root.retryPairingReset(), true)
+  reportVersion(c)
+  reportData(c, 0, missingBond())
+  assert.equal(c.root.pairingResetStep, "cleaning")
+  assert.equal(c.pairingResetProcess.running, true)
+})
+
+test("toggle rechecks compatibility and does not invert a service already in the requested state", () => {
+  const c = controller()
+  c.root.refresh = c.refresh
+  c.root.refresh()
+  reportVersion(c)
+  assert.equal(c.root.toggleService(), true)
+  assert.equal(c.root.toggleService(), false)
+  assert.equal(c.root.beginRemoval(), false)
+  reportData(c, 0)
   assert.equal(c.serviceControlProcess.running, false)
+  c.deferred.shift()()
+  reportVersion(c, '{"apiVersion":1,"version":"0.1.0"}')
+  assert.equal(c.serviceControlProcess.running, false)
+  assert.equal(c.root.serviceChanging, false)
+  assert.equal(Dashboard.compactModel(c.root).status, "UPGRADE REQUIRED")
+
+  c.root.refresh()
+  reportVersion(c)
+  reportData(c, 0)
+  assert.equal(c.root.toggleService(), true)
+  reportVersion(c)
+  reportData(c, 3)
+  assert.equal(c.serviceControlProcess.running, false)
+  assert.equal(c.root.serviceChanging, false)
+  assert.equal(Dashboard.compactModel(c.root).status, "STOPPED")
+})
+
+test("successful start or stop stays unknown on a failed probe and reconciles on a valid one", () => {
+  for (const desiredActive of [true, false]) {
+    const c = controller()
+    c.root.refresh = c.refresh
+    c.root.serviceActive = !desiredActive
+    c.root.serviceState = desiredActive ? "inactive" : "active"
+    assert.equal(c.root.toggleService(), true)
+    assert.equal(c.serviceControlProcess.running, false)
+    reportVersion(c)
+    reportData(c, desiredActive ? 3 : 0)
+    assert.equal(c.serviceControlProcess.running, true)
+    assert.equal(c.root.serviceControlAction, desiredActive ? "start" : "stop")
+    c.serviceControlProcess.running = false
+    c.root.handleServiceControlExit(0)
+    reportVersion(c)
+    reportData(c, 127)
+    assert.equal(Dashboard.compactModel(c.root).status, "SERVICE UNKNOWN")
+    assert.equal(c.root.serviceControlError, "")
+    assert.equal(c.root.serviceChanging, true)
+    assert.equal(c.root.toggleService(), false)
+    c.root.refresh()
+    reportVersion(c)
+    reportData(c, desiredActive ? 0 : 3)
+    assert.equal(c.root.serviceChanging, false)
+    assert.equal(c.root.serviceStarting, false)
+    assert.equal(c.root.serviceControlError, "")
+    assert.equal(c.root.serviceToggleAvailable, true)
+    assert.equal(Dashboard.compactModel(c.root).status, desiredActive ? "READY" : "STOPPED")
+  }
 })
 
 test("0.2.0 missing bond recovery waits for verified daemon-owned teardown", () => {
   const c = controller()
-  const fixture = name => fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8")
   c.root._versionOutput = fixture("version.json")
   assert.equal(c.root.parseVersionResult(0), true)
-  const ready = Contract.parseStatus(fixture("status-ready-live.json"))
-  c.root.status = Contract.statusForFixture({ ...ready, state: "error",
-    reasonCode: "configured-device-not-bonded", connected: false, servicesResolved: false,
-    ancsAvailable: false, subscribed: false })
+  c.root.status = missingBond()
   assert.equal(c.root.beginPairingReset(), true)
+  c.root.finishMutationCheck()
   assert.equal(c.pairingResetProcess.running, true)
   c.pairingResetProcess.running = false
   c.root.handlePairingResetExit(0)
@@ -250,7 +423,7 @@ test("0.2.0 missing bond recovery waits for verified daemon-owned teardown", () 
 test("conflicting operations remain excluded throughout removal, including confirmation/error/completion", () => {
   const c = controller()
   c.root.beginRemoval()
-  for (const step of ["confirm", "cleaning", "verifying", "error", "complete"]) {
+  for (const step of ["confirm", "checking", "cleaning", "verifying", "error", "complete"]) {
     c.root.removalStep = step
     assert.equal(c.root.removalAvailable, false)
     assert.equal(c.root.serviceToggleAvailable, false)
@@ -289,6 +462,7 @@ test("failed start is bounded, retains mode, and can retry only after no child r
     const c = controller()
     c.root.beginRemoval()
     c.root.confirmRemoval(mode)
+    c.root.finishMutationCheck()
     c.removalProcess.running = false // FailedToStart: no started/exited signal.
     c.root.checkRemovalProcess()
     assert.equal(c.root.removalStep, "error")
@@ -300,6 +474,7 @@ test("failed start is bounded, retains mode, and can retry only after no child r
     assert.equal(c.root.backFromRemoval(), false)
     c.removalProcess.running = false
     assert.equal(c.root.retryRemoval(), true)
+    c.root.finishMutationCheck()
     assert.equal(c.root.removalRemovePackage, mode)
     assert.equal(c.root.removalProcessStarted, false)
     assert.equal(c.root.removalExitCode, -1)
@@ -314,9 +489,10 @@ test("overdue or missing exit stays exclusive even with clean backend; late exit
         const panel = panelController(c)
         panel.root.close = () => { panel.closed = true }
         Object.defineProperty(c.root, "removalBusy", { get: () => c.root.removalActive
-          && ["cleaning", "verifying"].includes(c.root.removalStep) })
+          && ["checking", "cleaning", "verifying"].includes(c.root.removalStep) })
         c.root.beginRemoval()
         c.root.confirmRemoval(mode)
+        c.root.finishMutationCheck()
         c.root.removalProcessStarted = true
         c.root.removalStartedAtMs = Date.now() - 31000
         c.removalProcess.running = running
@@ -356,6 +532,7 @@ test("abnormal or missing exit status fails closed even with zero numeric exit",
     const c = controller()
     c.root.beginRemoval()
     c.root.confirmRemoval(true)
+    c.root.finishMutationCheck()
     c.removalProcess.running = false
     c.root.handleRemovalExit(0, status)
     cleaned(c)

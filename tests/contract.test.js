@@ -159,7 +159,7 @@ test("runs pairing reset through fixed teardown and verifies daemon and service 
   const serviceSource = fs.readFileSync(path.join(__dirname, "..", "Service.qml"), "utf8")
 
   assert.match(serviceSource, /pairingResetAvailable: PairingReset\.eligible\(root\)/)
-  assert.match(serviceSource, /function beginPairingReset\(\)[\s\S]+if \(!root\.pairingResetAvailable\) return false[\s\S]+root\.pairingResetStep = "cleaning"[\s\S]+pairingResetProcess\.running = true/)
+  assert.match(serviceSource, /function beginPairingReset\(\)[\s\S]+if \(!root\.pairingResetAvailable\) return false[\s\S]+root\.pairingResetStep = "checking"[\s\S]+root\.requestActionRefresh\(\)/)
   assert.doesNotMatch(serviceSource, /function confirmPairingReset\(/)
   assert.match(serviceSource, /command: Commands\.daemon\("teardown", \{ forgetDevice: true \}\)/)
   assert.match(serviceSource, /command: Commands\.systemd\("is-active"\)/)
@@ -169,7 +169,7 @@ test("runs pairing reset through fixed teardown and verifies daemon and service 
   assert.match(serviceSource, /result === "invalid" \|\| root\.pairingResetCheckAttempts >= root\.pairingResetMaxChecks/)
   assert.match(serviceSource, /root\.pairingResetErrorCode = "teardown-failed"/)
   assert.match(serviceSource, /root\.pairingResetErrorCode = "reset-verification-failed"/)
-  assert.match(serviceSource, /function retryPairingReset\(\)[\s\S]+pairingResetProcess\.running = true/)
+  assert.match(serviceSource, /function finishTeardownCheck\(reset\)[\s\S]+pairingResetProcess\.running = true/)
   assert.doesNotMatch(serviceSource, /sudo|pkexec|bluetoothctl|org\.bluez\.Device1\.Connect/)
 })
 
