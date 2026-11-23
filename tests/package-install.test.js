@@ -46,7 +46,7 @@ function controller(overrides = {}) {
     "finishServiceEnabledCheck", "handleStatusLine", "parseStatusResult", "handleDoctor",
     "continueSetup", "beginSetupProcess", "handleSetupLine", "confirmPairing", "cancelSetup",
     "resetCanceledSetup", "finishCanceledSetupIfReady", "requestSetupHandoff", "finishSetupProcess",
-    "finishSetup", "finishSetupEnable",
+    "finishSetup", "finishSetupEnable", "finishSetupStop",
     "reconcileSetupHandoff", "resetSetupHandoffCheck", "retrySetup"]) {
     const start = service.indexOf(`  function ${name}(`)
     assert.notEqual(start, -1)
@@ -168,6 +168,40 @@ test("pairing Continue cannot reuse compatibility evidence from a pre-Continue r
   assert.equal(c.root.setupStep, "pairing")
   assert.equal(c.setupStopProcess.running, true)
   assert.equal(c.setupProcess.running, false)
+  c.setupStopProcess.running = false
+  c.root.finishSetupStop(0)
+  assert.equal(c.versionProcess.running, true)
+  assert.equal(c.setupProcess.running, false)
+  reportVersion(c)
+  reportStatus(c, read("tests/fixtures/status-unconfigured.json"))
+  assert.equal(c.setupProcess.running, true)
+})
+
+test("pairing waits for compatibility evidence collected after the asynchronous stop", () => {
+  for (const cancel of [false, true]) {
+    const c = controller({ apiCompatible: true, setupStep: "pairing" })
+    c.setupStopProcess.running = true
+    c.root.refresh()
+    reportVersion(c)
+    c.setupStopProcess.running = false
+    c.root.finishSetupStop(0)
+    assert.equal(c.root.setupStep, "pairing")
+    reportStatus(c, read("tests/fixtures/status-unconfigured.json"))
+    assert.equal(c.setupProcess.running, false)
+    assert.equal(c.setupDoctorProcess.running, false)
+    if (cancel) assert.equal(c.root.cancelSetup(), true)
+    c.deferred.shift()()
+    assert.equal(c.versionProcess.running, true)
+    if (cancel) {
+      reportVersion(c)
+      reportStatus(c, read("tests/fixtures/status-unconfigured.json"))
+      assert.equal(c.root.setupStep, "idle")
+    } else {
+      reportVersion(c, '{"apiVersion":1,"version":"0.1.0"}')
+      assert.equal(c.root.setupStep, "install")
+    }
+    assertNoPairingMutation(c)
+  }
 })
 
 test("upgrading a configured phone returns to the dashboard without starting doctor or pairing", () => {

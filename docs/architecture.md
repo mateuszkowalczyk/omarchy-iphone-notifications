@@ -133,7 +133,8 @@ package-manager success from terminal launch or manage the restart itself.
 
 Setup, service control, reset, and removal are mutually exclusive. Always stop
 the production unit before setup, even when cached active state says inactive:
-an enabled unit may be restarting. Setup starts only after that stop succeeds.
+an enabled unit may be restarting. Setup starts only after the asynchronous
+stop succeeds and a new refresh rechecks compatibility and unit inactivity.
 Pairing Continue and confirmed service handoff each require a refresh started
 after the request. Successful setup plus explicit permission confirmation gates
 enable/start. The wizard retains confirmation across compatibility recovery.
@@ -151,9 +152,12 @@ probe can reconcile it.
 
 Reset and removal share the public teardown boundary but retain separate UI
 state. A zero exit alone is not success: reconcile validated `unconfigured`
-status and inactive/disabled user-unit state from a post-exit refresh. Retry can
-recheck an already successful teardown. Bounded verification failure or
-timeout gives fixed Retry/Back guidance. Teardown progress lives in the shared
+status and inactive/disabled user-unit state from a post-exit refresh. Bounded
+verification failure or timeout gives fixed Retry/Back guidance. Retry can
+recheck an already successful teardown, or continue a partial teardown when
+the pinned CLI reports configuration-backed, stale `daemon-not-running`
+status for the original address and the unit is inactive. This does not
+change initial eligibility or verify cleanup. Teardown progress lives in the shared
 service and survives panel close/reopen; running teardown is not cancellable
 from the panel. Never delete daemon configuration, bonds, service state, or
 WirePlumber/audio rules directly. Linux cleanup cannot remove the iPhone bond.

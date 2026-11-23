@@ -337,6 +337,65 @@ test("missing-bond reset revalidates both the daemon and missing-bond evidence",
   assert.equal(c.pairingResetProcess.running, true)
 })
 
+test("stopped partial teardown permits Retry only for the originally authorized iPhone", () => {
+  const stopped = Contract.parseStatus(fixture("status-not-running.json"))
+  const unconfigured = Contract.parseStatus(fixture("status-unconfigured.json"))
+  for (const reset of [false, true]) {
+    const c = controller()
+    c.root.refresh = c.refresh
+    const step = reset ? "pairingResetStep" : "removalStep"
+    const error = reset ? "pairingResetErrorCode" : "removalErrorCode"
+    const attempted = reset ? "pairingResetTeardownAttempted" : "removalTeardownAttempted"
+    const child = reset ? c.pairingResetProcess : c.removalProcess
+    const retry = reset ? c.root.retryPairingReset : c.root.retryRemoval
+    const check = (status) => { reportVersion(c); reportData(c, 3, status, "disabled") }
+    const finishTeardown = (exit) => {
+      child.running = false
+      if (reset) c.root.handlePairingResetExit(exit)
+      else c.root.handleRemovalExit(exit, 0)
+    }
+
+    c.root.status = stopped
+    assert.equal(c.root.beginRemoval(), false)
+    assert.equal(c.root.beginPairingReset(), false)
+    const initial = reset ? missingBond() : ready
+    c.root.status = initial
+    if (reset) assert.equal(c.root.beginPairingReset(), true)
+    else {
+      assert.equal(c.root.beginRemoval(), true)
+      assert.equal(c.root.confirmRemoval(true), true)
+    }
+    check(stopped)
+    assert.equal(c.root[error], "cleanup-target-unavailable", "initial action still requires live status")
+    assert.equal(child.running, false)
+
+    assert.equal(retry(), true)
+    check(initial)
+    assert.equal(child.running, true)
+    c.root[attempted] = true // The actual teardown child emitted started.
+    finishTeardown(1)
+    assert.equal(c.root[step], "error")
+    assert.equal(retry(), true)
+    check({ ...stopped, deviceAddress: "FE:DC:BA:98:76:54" })
+    assert.equal(child.running, false)
+    assert.equal(c.root[error], "cleanup-target-unavailable")
+
+    assert.equal(retry(), true)
+    check(stopped)
+    assert.equal(c.root[step], "cleaning")
+    assert.equal(child.running, true)
+    assert.equal(c.launches.length, 0)
+    finishTeardown(0)
+    check(stopped)
+    assert.equal(c.root[step], "verifying", "the stopped snapshot is not successful cleanup")
+    assert.equal(c.launches.length, 0)
+    c.root.refresh()
+    check(unconfigured)
+    assert.equal(c.root[step], reset ? "idle" : "complete")
+    assert.equal(c.launches.length, reset ? 0 : 1)
+  }
+})
+
 test("toggle rechecks compatibility and does not invert a service already in the requested state", () => {
   const c = controller()
   c.root.refresh = c.refresh

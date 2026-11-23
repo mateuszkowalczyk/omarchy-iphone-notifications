@@ -44,6 +44,7 @@ Item {
   property string setupErrorCode: ""
   property bool setupDependencyPending: false
   property bool setupPairingRequested: false
+  property bool setupLaunchPending: false
   property string setupDeviceName: ""
   property string setupPasskey: ""
   property bool setupExistingBond: false
@@ -67,6 +68,7 @@ Item {
   property string pairingResetErrorCode: ""
   property string pairingResetTargetAddress: ""
   property bool pairingResetTeardownSucceeded: false
+  property bool pairingResetTeardownAttempted: false
   property int pairingResetCheckAttempts: 0
   readonly property int pairingResetMaxChecks: 5
   readonly property bool pairingResetAvailable: PairingReset.eligible(root)
@@ -80,6 +82,7 @@ Item {
   property bool removalRemovePackage: false
   property string removalErrorCode: ""
   property string removalTargetAddress: ""
+  property bool removalTeardownAttempted: false
   property int removalCheckAttempts: 0
   readonly property int removalMaxChecks: 5
   property bool removalProcessStarted: false
@@ -149,6 +152,7 @@ Item {
     root.setupDeviceName = ""
     root.setupPasskey = ""
     root.setupPairingRequested = false
+    root.setupLaunchPending = false
     root.setupCompleteReceived = false
     root.setupAllowConfirmed = false
     root.setupCancelRequested = false
@@ -202,6 +206,8 @@ Item {
     if (!root.setupActive || root.setupCancelRequested) return
     var pairingRequested = root.setupPairingRequested
     root.setupPairingRequested = false
+    var launchPending = root.setupLaunchPending
+    root.setupLaunchPending = false
     if (!root.apiCompatible) {
       root.setupStep = "install"
       setupInstallTimer.start()
@@ -227,6 +233,12 @@ Item {
       // Installing a replacement binary does not invalidate an existing setup.
       root.setupActive = false
       root.setupStep = "idle"
+    } else if (launchPending) {
+      if (root.serviceState === "inactive") setupProcess.running = true
+      else {
+        root.setupErrorCode = "service-stop-failed"
+        root.setupStep = "error"
+      }
     } else if (pairingRequested) {
       root.beginSetupProcess()
     } else {
@@ -270,6 +282,23 @@ Item {
     // be in a restart loop even when the cached is-active result is false.
     // Starting setup without this stop lets the two daemon processes compete.
     setupStopProcess.running = true
+  }
+
+  function finishSetupStop(exitCode) {
+    if (root.setupCancelRequested) {
+      root.finishCanceledSetupIfReady()
+      return
+    }
+    if (!root.setupActive) return
+    if (exitCode !== 0) {
+      root.setupErrorCode = "service-stop-failed"
+      root.setupStep = "error"
+      return
+    }
+    // The executable may have changed while systemd was stopping the unit.
+    root.setupLaunchPending = true
+    root.setupDependencyPending = true
+    root.requestActionRefresh()
   }
 
   function handleSetupLine(line) {
@@ -334,6 +363,7 @@ Item {
     root.setupDependencyPending = false
     root.actionCheckQueued = false
     root.setupPairingRequested = false
+    root.setupLaunchPending = false
     setupDoctorProcess.running = false
     setupEnableProcess.running = false
     setupInstallTimer.stop()
@@ -473,6 +503,7 @@ Item {
     root.pairingResetActive = true
     root.pairingResetTargetAddress = root.status.deviceAddress
     root.pairingResetTeardownSucceeded = false
+    root.pairingResetTeardownAttempted = false
     root.pairingResetStep = "checking"
     root.pairingResetErrorCode = ""
     root.requestActionRefresh()
@@ -483,6 +514,7 @@ Item {
     if (!root.removalAvailable) return false
     root.removalActive = true
     root.removalTargetAddress = root.status.deviceAddress
+    root.removalTeardownAttempted = false
     root.removalStep = "confirm"
     root.removalRemovePackage = false
     root.removalErrorCode = ""
@@ -634,6 +666,7 @@ Item {
     var target = reset ? root.pairingResetTargetAddress : root.removalTargetAddress
     var priorSuccess = reset ? root.pairingResetTeardownSucceeded
       : root.removalExitCode === 0 && root.removalExitStatus === 0
+    var attemptedTeardown = reset ? root.pairingResetTeardownAttempted : root.removalTeardownAttempted
     var eligible = reset ? PairingReset.eligible(root) : IntegrationRemoval.eligible(root)
     var error = ""
     var verifyOnly = false
@@ -641,7 +674,12 @@ Item {
     else if (!root.commandError && root.status) {
       // Retry can verify an already successful teardown without launching it again.
       verifyOnly = priorSuccess && root.status.state === "unconfigured"
-      if (!verifyOnly && (!eligible || root.status.deviceAddress !== target))
+      // In 0.2.0 this stale result is synthesized from current configuration,
+      // not taken from the runtime snapshot. It is safe only for an existing retry.
+      var stoppedWithConfiguration = attemptedTeardown && root.serviceState === "inactive"
+        && root.status.state === "error" && root.status.stale && root.status.pid === null
+        && root.status.reasonCode === "daemon-not-running"
+      if (!verifyOnly && ((!eligible && !stoppedWithConfiguration) || root.status.deviceAddress !== target))
         error = "cleanup-target-unavailable"
     } else error = "cleanup-target-unavailable"
 
@@ -962,6 +1000,7 @@ Item {
     id: pairingResetProcess
     command: Commands.daemon("teardown", { forgetDevice: true })
     stderr: StdioCollector { waitForEnd: true }
+    onDidStartChanged: if (didStart) root.pairingResetTeardownAttempted = true
     onFailedToStart: root.handlePairingResetExit(127)
     onExited: function(exitCode, exitStatus) {
       root.handlePairingResetExit(exitStatus === 0 ? exitCode : 127)
@@ -972,7 +1011,10 @@ Item {
     id: removalProcess
     command: Commands.daemon("teardown", { forgetDevice: true })
     // No stdout/stderr parser: discard arbitrary daemon output, including errors.
-    onStarted: root.removalProcessStarted = true
+    onStarted: {
+      root.removalProcessStarted = true
+      root.removalTeardownAttempted = true
+    }
     onRunningChanged: Qt.callLater(function() { root.checkRemovalProcess() })
     onExited: function(exitCode, exitStatus) { root.handleRemovalExit(exitCode, exitStatus) }
   }
@@ -988,22 +1030,13 @@ Item {
     }
   }
 
-  Process {
+  LaunchCheckedProcess {
     id: setupStopProcess
     command: Commands.systemd("stop")
     stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) {
-      if (root.setupCancelRequested) {
-        root.finishCanceledSetupIfReady()
-        return
-      }
-      if (!root.setupActive) return
-      if (!root.apiCompatible) root.startSetupChecks()
-      else if (exitCode === 0) setupProcess.running = true
-      else {
-        root.setupErrorCode = "service-stop-failed"
-        root.setupStep = "error"
-      }
+    onFailedToStart: root.finishSetupStop(127)
+    onExited: function(exitCode, exitStatus) {
+      root.finishSetupStop(exitStatus === 0 ? exitCode : 127)
     }
   }
 

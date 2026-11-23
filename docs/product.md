@@ -98,9 +98,10 @@ The wizard replaces dashboard content with one short step at a time.
    to remove the old pairing on Omarchy and iPhone, and wait for Continue.
    Existing pairing reuse is safe only when daemon diagnostics prove ANCS
    readiness; routine reconnection is not a fresh-pairing flow.
-3. **Pairing:** stop the production user service, then run standard daemon setup
-   without `--repair`. Tell the user to open iPhone **Settings → Bluetooth** and
-   choose **“omarchy”**. Setup owns the temporary pairing state and cleanup.
+3. **Pairing:** stop the production user service, then recheck compatibility
+   before launching standard daemon setup without `--repair`. Tell the user to
+   open iPhone **Settings → Bluetooth** and choose **“omarchy”**. Setup owns the
+   temporary pairing state and cleanup.
 4. **Confirmation:** show the large passkey when requested. Tell the user to tap
    **Pair** on the iPhone first, then **Confirm pairing** in the panel. Offer
    Reject and Cancel; after confirmation proceed directly to notification
@@ -154,6 +155,8 @@ starting or opening setup. The next preparation step reminds the user to forget
 the Linux host on the iPhone. Failure, malformed verification, or timeout offers
 Retry/Back without claiming success. Progress survives panel close/reopen; once
 teardown starts, the panel cannot cancel it.
+After partial teardown, Retry may continue cleanup for the same saved phone
+even if the stopped daemon can no longer report a live missing-bond state.
 
 ## Integration removal
 
@@ -177,6 +180,8 @@ selected phone is still configured before running `ancs-bridge teardown
 unconfigured/inactive/disabled state. Retry can recheck that result without
 running successful teardown again. The chosen package-removal mode and
 progress survive panel close/reopen; cleanup cannot be canceled while running.
+After partial teardown, Retry can continue for the same saved phone when the
+service is stopped, but cannot act on a different configured phone.
 
 Completion confirms Linux-side pairing removal, tells the user to forget
 **“omarchy”** in iPhone **Settings → Bluetooth**, and explains that the Omarchy
