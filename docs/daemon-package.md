@@ -1,8 +1,9 @@
 # Local daemon package
 
-Temporary baseline: `ancs-bridge` **0.1.0-2**, machine API **v1**, source commit
-`c4544e07060245f939f0a2fc0dbe18de10be2ba4`. Issue #13 must select/revalidate the
-release revision. This recipe builds from source; it is not an AUR dependency or
+Required daemon: `ancs-bridge` **0.2.0**, machine API **1**. The reviewed Arch
+package is **0.2.0-1**, with daemon source commit
+`7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab` (including the fresh-pairing fix).
+This recipe builds from source; it is not an AUR dependency or
 a prebuilt binary repository. The canonical recipe lives in the public
 [`ancs-bridge` repository](https://github.com/mateuszkowalczyk/ancs-bridge);
 there is no duplicate recipe in this plugin repository.
@@ -20,7 +21,7 @@ Run each step separately and stop on any error. Choose a fresh directory:
 ```sh
 git clone --no-checkout https://github.com/mateuszkowalczyk/ancs-bridge.git ancs-bridge-build
 cd ancs-bridge-build
-git checkout --detach 9063449e9d0da31df9b5c4860308d8ffcbaebd85
+git checkout --detach 2c61b5ef421366892e10046411dc34af18fd182c
 less PKGBUILD
 ```
 
@@ -32,20 +33,36 @@ makepkg --syncdeps --install
 ```
 
 Do not blindly paste an entire script: PKGBUILDs are executable shell code.
-The exact [recipe commit](https://github.com/mateuszkowalczyk/ancs-bridge/blob/9063449e9d0da31df9b5c4860308d8ffcbaebd85/PKGBUILD)
-is `9063449e9d0da31df9b5c4860308d8ffcbaebd85`, distinct from the daemon source
+The exact [recipe commit](https://github.com/mateuszkowalczyk/ancs-bridge/blob/2c61b5ef421366892e10046411dc34af18fd182c/PKGBUILD)
+is `2c61b5ef421366892e10046411dc34af18fd182c`, distinct from the daemon source
 commit. Both pins are immutable inputs; neither follows a moving branch.
 The public clone needs no plugin-repository credentials. The daemon source
 itself is pinned to the full commit above.
-For updates, review a newer approved recipe and rebuild manually.
 
 Pacman owns `/usr/bin/ancs-bridge`, its MIT license and
 `/usr/lib/systemd/user/ancs-bridge.service`. There is no install hook; package
 installation never pairs a phone, enables/starts the user service, or changes
-audio policy. Return to setup: version/API checks detect the installation,
-then diagnostics lead to pairing preparation. Failed/incomplete installation
-stays on the install step; incompatible API gives Retry/Cancel, not success.
+audio policy. The panel detects the installed daemon with version/API checks.
+An unconfigured install continues to diagnostics and pairing preparation; an
+existing configuration returns to the dashboard. Missing or incompatible
+versions stay on the review/build step and cannot start pairing.
 Cancelling the wizard does not cancel or undo a user-managed terminal build.
+
+## Upgrade in place
+
+Review and build the same pinned recipe over your earlier installation. If the
+user service was running, restart it manually after installation so it runs
+the new executable:
+
+```sh
+systemctl --user restart ancs-bridge.service
+```
+
+The panel does not restart it for you. If the service was stopped, leave it
+stopped until you want it running. Do not forget your phone, run setup/repair,
+or migrate the saved configuration just to upgrade.
+
+## Verification and removal
 
 You can verify ownership and API without pairing:
 
@@ -56,8 +73,7 @@ ancs-bridge version
 
 Use the plugin's confirmed integration cleanup before later package removal;
 see the [root README](../README.md). The plugin cannot verify success of package-manager prompts.
-See [package-removal validation](validation/package-removal.md) for matching
-package identity, disposable removal evidence and remaining hardware checks.
-
-Exact disposable build/install evidence and remaining limitations are recorded in
-[local-package validation](validation/local-package.md).
+The [previous package validation](validation/local-package.md) and
+[removal validation](validation/package-removal.md) concern the earlier
+0.1.0-2 package; they do not validate this recipe. Exact disposable Arch and
+release validation for 0.2.0-1 remain tracked in #13.

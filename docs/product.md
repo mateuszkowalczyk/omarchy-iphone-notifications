@@ -25,12 +25,9 @@ release obligations, not completed claims.
 - Initial compatibility target: Omarchy 4, Quickshell 0.3, BlueZ 5.87, the tested
   Intel Bluetooth controller, and a physical iPhone. Other adapters remain
   experimental until they pass the same complete hardware matrix.
-- Current implementation baseline: daemon machine API v1 at reviewed commit
-  `c4544e0` (package version `0.1.0`). This is temporary; before release, a
-  separate review must select the then-current compatible exact daemon revision
-  and revalidate affected behavior. Never follow a moving branch.
-  The human chose to wait for a newer stable release on 2026-10-17; no
-  unreleased replacement revision is approved.
+- Requires exactly `ancs-bridge` 0.2.0 and machine API 1. The reviewed local
+  package is `0.2.0-1`; see the [package guide](daemon-package.md) for
+  immutable recipe and source revisions. Do not follow a moving branch.
 - No notification actions, replies, history, filters, multiple phones, media
   control, Apple Media Service, MAP/SMS, or non-Omarchy frontends.
 
@@ -44,6 +41,7 @@ The bar icon uses the active theme's foreground and Nerd Font cellphone glyphs:
 | Waiting or starting | `cellphone_off` | `WAITING` |
 | Unconfigured | `cellphone_cog` | `SETUP REQUIRED` |
 | Stopped service | `cellphone_off` | `STOPPED` |
+| Unknown service state | `cellphone_information` | `SERVICE UNKNOWN` |
 | Bluetooth off, error, stale status, missing/incompatible daemon | `cellphone_information` | Attention or a specific install/upgrade/authorization requirement |
 
 Clicking toggles/summons the anchored panel through Omarchy. The bar has no
@@ -65,9 +63,12 @@ The service toggle starts/stops only the current `ancs-bridge.service` user
 process; it does not change whether the unit is enabled. A stopped integration
 retains its package, pairing, configuration, and audio policy, and remains
 recognizable after shell reload. The toggle is unavailable for a
-missing/incompatible daemon or conflicting operation. In-flight operations are
-busy; failures give fixed guidance and restore the previous desired state.
-Starting remains waiting until the service is active and daemon status is fresh.
+missing/incompatible daemon, an unknown service state, or a conflicting
+operation. Before changing the service, the widget rechecks compatibility and
+whether the unit is active. A successful command followed by an unavailable
+probe leaves the state unknown until it can be checked; it is not reported as a
+command failure. Starting remains waiting until the service is active and
+daemon status is fresh.
 
 For `advertising` and `waiting-for-phone`, waiting guidance is exactly two lines:
 
@@ -84,40 +85,45 @@ Setup is an explicit action from the existing dashboard (including install or
 upgrade required states), not a separate window or automatic onboarding popup.
 The wizard replaces dashboard content with one short step at a time.
 
-1. **Setup checks:** check daemon presence/API, Bluetooth, and system readiness
-   behind one `Checking your setup` screen. If the daemon is missing, offer a
-   visible-terminal, copyable workflow for reviewing the publicly accessible
-   `ancs-bridge` PKGBUILD and building/installing the pacman-managed package
-   locally with `makepkg`; tell the user to return afterward. Detect completion
-    without controlling the package manager. Successful checks proceed directly
-    to pairing preparation;
-   there is no extra checks-success confirmation screen. Failures offer a
-   plain-language action, retry, or cancel.
+1. **Setup checks:** check exact daemon version/API, configuration, and system
+   readiness. Missing or incompatible daemons get a visible-terminal, copyable
+   workflow to review the pinned `ancs-bridge` PKGBUILD and build/install the
+   pacman-managed package locally with `makepkg`. The plugin never controls the
+   package manager. If upgrading a configured integration, keep the existing
+   pairing and configuration, manually restart the user service if it was
+   running, and return to the dashboard. Only an unconfigured compatible
+   daemon with successful checks proceeds to pairing preparation. After the user
+   chooses Continue, a new refresh verifies compatibility and configuration.
 2. **Prepare for pairing:** if this iPhone was paired before, instruct the user
    to remove the old pairing on Omarchy and iPhone, and wait for Continue.
    Existing pairing reuse is safe only when daemon diagnostics prove ANCS
    readiness; routine reconnection is not a fresh-pairing flow.
-3. **Pairing:** stop the production user service, then run standard daemon setup
-   without `--repair`. Tell the user to open iPhone **Settings → Bluetooth** and
-   choose **“omarchy”**. Setup owns the temporary pairing state and cleanup.
+3. **Pairing:** stop the production user service, then recheck compatibility
+   before launching standard daemon setup without `--repair`. Tell the user to
+   open iPhone **Settings → Bluetooth** and choose **“omarchy”**. Setup owns the
+   temporary pairing state and cleanup.
 4. **Confirmation:** show the large passkey when requested. Tell the user to tap
    **Pair** on the iPhone first, then **Confirm pairing** in the panel. Offer
    Reject and Cancel; after confirmation proceed directly to notification
    permission, without an extra waiting screen.
+   For an existing bond, ask the user to confirm reuse without an iPhone
+   passkey prompt.
 5. **Allow notifications:** tell the user to tap **Allow** on the iPhone and
-   wait for explicit confirmation in the panel. Keep this step visible until
-   confirmation. Service startup requires both permission confirmation and
-   successful daemon setup completion.
+   wait for explicit confirmation in the panel. The wizard keeps that confirmation
+   if compatibility is lost. Service startup requires confirmed permission,
+   a successful setup exit, and a new compatibility check.
 6. **Complete:** show `All set!` and `Your iPhone will connect shortly.` immediately
    after permission confirmation, with service enable/start happening in the
    background when setup has successfully exited. This is not a claim that ANCS
    is ready; only fresh runtime status makes the dashboard `READY`.
+   Done becomes available after the service handoff settles.
 
 Malformed JSONL, unexpected exit, rejection, timeout, and check failures produce
 short actionable messages with Retry/Cancel, never raw diagnostics. Cancel waits
 for setup process cleanup before another setup or production start. Duplicate or
 conflicting operations cannot run concurrently. Delayed service handoff is
-reconciled before declaring a startup failure.
+reconciled before declaring a startup failure. Retry checks daemon compatibility
+and retries service startup without repeating successful pairing.
 
 ## Reconnection and Bluetooth policy
 
@@ -137,9 +143,10 @@ configured phone, `state: error`, and `reasonCode: configured-device-not-bonded`
 Never expose this destructive action for ordinary waiting, disconnection,
 authorization, backoff, stale status, or missing/incompatible daemon states.
 
-Explain that the saved pairing is missing. The explicit action immediately runs
-daemon teardown with device forgetting; no redundant confirmation screen is
-shown. Cleanup owns service stop/disable, configuration/audio-policy removal,
+Explain that the saved pairing is missing. The explicit action rechecks
+compatibility and whether the same phone still has a missing bond, then runs
+daemon teardown with device forgetting. There is no second confirmation.
+Cleanup owns service stop/disable, configuration/audio-policy removal,
 WirePlumber restoration, and only that phone's Linux-side bond.
 
 Report success only after the daemon is `unconfigured` and its user service is
@@ -148,6 +155,8 @@ starting or opening setup. The next preparation step reminds the user to forget
 the Linux host on the iPhone. Failure, malformed verification, or timeout offers
 Retry/Back without claiming success. Progress survives panel close/reopen; once
 teardown starts, the panel cannot cancel it.
+After partial teardown, Retry may continue cleanup for the same saved phone
+even if the stopped daemon can no longer report a live missing-bond state.
 
 ## Integration removal
 
@@ -165,11 +174,14 @@ Opening it shows a short non-technical confirmation:
   with normal pacman transaction confirmation.
 - **Cancel:** return without changing system state.
 
-Both confirmed choices use `ancs-bridge teardown --forget-device` and verify
-unconfigured/inactive/disabled state. No cancellation or premature success is
-offered once teardown starts. Failure gives Retry/Back and preserves the chosen
-package-removal mode. Shared service state preserves truthful progress when the
-panel closes/reopens.
+After confirmation or Retry, the widget rechecks compatibility and that the
+selected phone is still configured before running `ancs-bridge teardown
+--forget-device`. A successful teardown is followed by verification of
+unconfigured/inactive/disabled state. Retry can recheck that result without
+running successful teardown again. The chosen package-removal mode and
+progress survive panel close/reopen; cleanup cannot be canceled while running.
+After partial teardown, Retry can continue for the same saved phone when the
+service is stopped, but cannot act on a different configured phone.
 
 Completion confirms Linux-side pairing removal, tells the user to forget
 **“omarchy”** in iPhone **Settings → Bluetooth**, and explains that the Omarchy
@@ -216,11 +228,11 @@ plugin state/logs/diagnostics; safe API incompatibility and cancellation; and no
 dead integration after component restart, suspend, or range loss.
 
 Publish a hardware alpha only with explicit tested-environment limits. Before
-release, update the temporary `ancs-bridge` 0.1.0 baseline through the separate
-pre-release revision review, complete all blockers, and validate the selected
-candidate. Submit the source-only plugin pinned to an exact reviewed plugin
-commit and declared daemon API. Expand adapter/iOS support only after the same
-complete matrix passes.
+release, complete #13's disposable Arch validation for the exact 0.2.0-1
+package and the remaining release gates, including fresh pairing and upgrade
+with an existing bond. Submit the source-only plugin pinned to an exact
+reviewed plugin commit and declared daemon version/API. Expand adapter/iOS
+support only after the same complete matrix passes.
 
 ## Related decisions
 

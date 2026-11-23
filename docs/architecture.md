@@ -14,19 +14,12 @@ Quickshell Bluetooth is used for adapter/device observation, not GATT/ANCS or
 generic `Device1.Connect()`.
 
 Initial integration target: Omarchy 4, Quickshell 0.3, BlueZ 5.87, tested Intel
-controller, and a physical iPhone. The current implementation baseline is
-[`ancs-bridge` machine API v1 at `c4544e0`](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/docs/prd/02-machine-api.md),
-with its [README](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e0/README.md)
-as CLI reference (package version `0.1.0`). This is a temporary implementation
-pin; a separate pre-release task must select and review the then-current
-compatible revision and revalidate affected behavior. Do not copy the daemon
-JSON schemas into this repository. Fixtures are reviewed examples, not a
-competing contract.
-
-The 2026-10-17 decision on #13 is to wait for a newer stable upstream release,
-not adopt an unreleased revision. The temporary pin remains unchanged and #13
-continues to block final release validation until exact-revision approval and
-the required update/checks are complete.
+controller, and a physical iPhone. The dashboard and setup require exactly
+`ancs-bridge` 0.2.0 and
+[machine API 1](https://github.com/mateuszkowalczyk/ancs-bridge/blob/7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab/docs/prd/02-machine-api.md).
+The [daemon README](https://github.com/mateuszkowalczyk/ancs-bridge/blob/7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab/README.md)
+is the CLI reference. Do not copy the daemon JSON schemas into this repository.
+Fixtures are reviewed examples, not a competing contract.
 
 ## Major components
 
@@ -77,9 +70,11 @@ Status mapping:
 - Fresh active `waiting-for-bluez`, `waiting-for-adapter`, `advertising`,
   `waiting-for-phone`, `waiting-for-services`, `subscribing`, `backoff` → `waiting`.
 - Fresh active `ready` → `ready`.
-- Missing/incompatible daemon, command errors, absent/stale status, inactive
-  configured service, or `error` → `attention`, with compact stopped/install/
-  upgrade handling. `waiting-for-authorization` gets explicit iPhone permission
+  `servicesResolved` is diagnostic metadata, not a separate readiness gate.
+- Missing/incompatible daemon, command errors, absent/stale status, inactive or
+  unknown service state, or `error` → `attention`, with specific compact
+  guidance. Only a definitive inactive probe can produce `STOPPED`; an unknown
+  probe disables the toggle. `waiting-for-authorization` gets permission
   guidance rather than a destructive reset.
 
 The shared model may contain richer operational metadata than the compact panel
@@ -89,17 +84,17 @@ renders. Detailed daemon codes never become arbitrary user-facing diagnostics.
 
 - Daemon command stdout is JSON/JSONL without a format flag; stderr is separate
   diagnostic text, never shell source or panel content.
-- Validate version, known runtime/setup states/events, required field types,
-  reason/error code shape, RFC 3339 timestamps, Bluetooth addresses, and doctor
-  check completeness. Unknown safe codes map to fixed generic guidance.
+- Require daemon version `0.2.0` and machine API `1`. Validate runtime/setup
+  states/events, required field types, reason/error code shape, RFC 3339
+  timestamps, Bluetooth addresses, and doctor check completeness. Unknown safe
+  codes map to fixed generic guidance.
 - Status output is parsed line-by-line into sanitized state and must contain one
   non-empty valid JSON record. Do not retain raw status JSON in QML properties;
   injected unknown notification fields must not survive projection.
 - Setup accepts `state`, `confirmation-request`, `complete`, and `error` events.
-  Pairing responses are explicit newline-delimited JSON written with
-  `Process.write()` and `stdinEnabled: true`. The pinned current daemon does not
-  require a request ID for confirm/reject/cancel; the helper also supports the
-  validated request-ID form when supplied.
+  The same newline-delimited `{ "v": 1, "command": "confirm" }` is written
+  with `Process.write()` and `stdinEnabled: true` for fresh pairing and
+  existing-bond confirmation. `reject` and `cancel` use the same shape.
 
 ## Process and lifecycle coordination
 
@@ -122,32 +117,52 @@ The slash-separated command names above denote separate fixed invocations, not
 literal arguments. For installation, the wizard presents a copyable command
 sequence for the user to review and run in a visible terminal; the plugin does
 not execute the PKGBUILD, supervise the build, acquire privileges, or parse the
-package-manager session. The selected local-build path makes a pacman-managed
-package from the reviewed recipe in the public `ancs-bridge` repository,
-temporarily pinned to daemon commit `c4544e0` (API v1, package `0.1.0`). The
-plugin repository may remain private; the public recipe must build the exact
-approved source commit rather than the older `v0.1.0` release tag. Installation
-completion is detected through daemon version/API checks; package removal
-success is not asserted. The source-only
-plugin does not contain the daemon binary. Do not depend on AUR or a prebuilt
-binary repository for this path.
+package-manager session. The reviewed public recipe at
+`2c61b5ef421366892e10046411dc34af18fd182c` builds pacman package `0.2.0-1`
+from exact source `7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab`, including the
+fresh-pairing fix. The source-only plugin does not contain the daemon binary
+and does not depend on AUR or a prebuilt repository.
+
+Setup uses the dashboard's read-only version/status refresh. Missing or
+incompatible daemons reach the manual recipe instructions and cannot enter
+daemon-mutating workflows. For a configured integration, a compatible
+version/status refresh returns to the dashboard instead of pairing. Upgrading
+preserves the saved bond and configuration; the user manually restarts a
+running service to load the new executable. The widget does not claim
+package-manager success from terminal launch or manage the restart itself.
 
 Setup, service control, reset, and removal are mutually exclusive. Always stop
 the production unit before setup, even when cached active state says inactive:
-an enabled unit may be restarting. Setup starts only after that stop succeeds.
-Successful setup plus explicit permission confirmation gates enable/start.
-The UI's immediate completion screen is separate from service startup and ANCS
-readiness; reconcile a delayed handoff before reporting failure. Cancellation
+an enabled unit may be restarting. Setup starts only after the asynchronous
+stop succeeds and a new refresh rechecks compatibility and unit inactivity.
+Pairing Continue and confirmed service handoff each require a refresh started
+after the request. Successful setup plus explicit permission confirmation gates
+enable/start. The wizard retains confirmation across compatibility recovery.
+The immediate completion screen does not assert ANCS readiness; Done is
+available after the handoff settles. Retry checks compatibility again and
+repeats only enable/start, not setup. Cancellation
 sends the explicit cancel command, stops setup processes, and waits for exit/
 cleanup before freeing the workflow for another operation.
 
+Service toggle, integration removal, and missing-bond reset require a read-only
+refresh started after the user action. Check compatibility and the relevant
+unit state or selected phone identity before making changes. A failed active
+probe after successful start/stop keeps the outcome unknown until a definitive
+probe can reconcile it.
+
 Reset and removal share the public teardown boundary but retain separate UI
 state. A zero exit alone is not success: reconcile validated `unconfigured`
-status and inactive/disabled user-unit state. Bounded verification failure or
-timeout gives fixed Retry/Back guidance. Teardown progress lives in the shared
+status and inactive/disabled user-unit state from a post-exit refresh. Bounded
+verification failure or timeout gives fixed Retry/Back guidance. Retry can
+recheck an already successful teardown, or continue a partial teardown when
+the pinned CLI reports configuration-backed, stale `daemon-not-running`
+status for the original address and the unit is inactive. This does not
+change initial eligibility or verify cleanup. Teardown progress lives in the shared
 service and survives panel close/reopen; running teardown is not cancellable
 from the panel. Never delete daemon configuration, bonds, service state, or
 WirePlumber/audio rules directly. Linux cleanup cannot remove the iPhone bond.
+A refresh child that cannot start produces an invalid status or unknown unit
+state. Neither authorizes pairing nor verifies cleanup.
 
 ## Persistence, Bluetooth, and audio
 
@@ -229,6 +244,8 @@ The complete Omarchy 4/Quickshell 0.3/BlueZ 5.87/Intel/physical-iPhone matrix mu
 cover:
 
 - Fresh guided pairing and existing-pair reuse only with proven ANCS readiness.
+- In-place upgrade with an existing bond, restarting a running service and
+  reconnecting without re-pairing or migrating configuration.
 - Confirmed missing-bond reset to verified unconfigured/inactive/disabled state.
 - Wrong-device/passkey rejection, cancellation, timeout, and retry.
 - Representative notifications locked/unlocked with different preview settings,
@@ -258,8 +275,9 @@ broken ANCS/AirPods audio policy, content leakage, permanently dead restart/resu
 states, incompatible-API mutation, competing setup/production processes or
 unresolved cancel cleanup, or missing plugin-deletion warnings. Previously
 completed feature QA is not evidence that this full matrix or marketplace
-submission passed. Pin submission to an exact reviewed plugin commit and declared
-daemon API after the daemon package is available.
+submission passed. #13 retains disposable Arch build and ownership verification
+for the reviewed package. Pin submission to an exact reviewed plugin commit and
+declared daemon version/API.
 
 ## Development workflow
 

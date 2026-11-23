@@ -33,7 +33,7 @@ function service(overrides = {}) {
   return {
     daemonAvailable: true,
     apiCompatible: true,
-    daemonVersion: "0.1.0",
+    daemonVersion: "0.2.0",
     adapterAvailable: true,
     bluetoothEnabled: true,
     serviceActive: true,
@@ -51,7 +51,7 @@ test("renders every top-level dashboard state and fixed guidance", () => {
   const cases = [
     [null, "attention", "The shared service is not available yet."],
     [service({ daemonAvailable: false, apiCompatible: false, status: null, uiState: "attention" }), "attention", "Install ancs-bridge from a visible terminal before continuing."],
-    [service({ apiCompatible: false, status: null, uiState: "attention" }), "attention", "Upgrade ancs-bridge to the supported machine API version."],
+    [service({ apiCompatible: false, status: null, uiState: "attention" }), "attention", "Use the setup panel to install ancs-bridge 0.2.0 (machine API 1)."],
     [service({ status: status({ state: "unconfigured", deviceAddress: null, deviceName: null }), uiState: "setup-required" }), "setup-required", "No iPhone is configured. Start setup from the next setup workflow."],
     [service({ status: status({ state: "waiting-for-phone", connected: false }), uiState: "waiting" }), "waiting", "The bridge is advertising and waiting for the iPhone.\nIf it stays this way for a while, restart Bluetooth on your iPhone."],
     [service({ status: status({ state: "waiting-for-authorization", connected: true, servicesResolved: true, ancsAvailable: false, subscribed: false }), uiState: "attention" }), "attention", "On the iPhone, enable notifications for this Bluetooth device."],
@@ -239,6 +239,17 @@ test("keeps a stopped service visible when daemon status is unavailable", () => 
     commandError: "status-command-failed",
     uiState: "attention"
   })).guidance, "The ancs-bridge user service is inactive. Start it from the next recovery workflow.")
+})
+
+test("an unknown service probe overrides saved stopped metadata and offers refresh guidance", () => {
+  const unknown = service({ serviceActive: false, serviceState: "unknown", serviceDisabled: true,
+    status: status({ state: "error", reasonCode: "daemon-not-running", stale: true }), uiState: "attention" })
+  const model = Dashboard.compactModel(unknown)
+  assert.equal(model.status, "SERVICE UNKNOWN")
+  assert.equal(model.icon, "󰽁")
+  assert.equal(model.tooltip, "The notification service status is unknown. Refresh to check again.")
+  assert.equal(Dashboard.viewModel(unknown).guidance, model.tooltip)
+  assert.equal(Dashboard.compactModel({ ...unknown, serviceState: "inactive" }).status, "STOPPED")
 })
 
 test("uses the agreed Nerd Font phone glyphs for dashboard states", () => {

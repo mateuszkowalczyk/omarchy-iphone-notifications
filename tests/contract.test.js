@@ -8,9 +8,12 @@ const Setup = require("../lib/Setup.js")
 
 const fixture = (name) => fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8")
 
-test("parses API v1 version and ignores no machine output outside JSON", () => {
-  assert.deepEqual(Contract.parseVersion(fixture("version.json")), { apiVersion: 1, version: "0.1.0" })
-  assert.throws(() => Contract.parseVersion('{"apiVersion":2,"version":"0.1.0"}'))
+test("requires exactly daemon 0.2.0 and numeric machine API 1", () => {
+  assert.deepEqual(Contract.parseVersion(fixture("version.json")), { apiVersion: 1, version: "0.2.0" })
+  for (const version of ["0.1.0", "0.2.1", "0.3.0", "0.2.0-rc.1", "0.2.0+local", "0.2.0-1", 0.2])
+    assert.throws(() => Contract.parseVersion(JSON.stringify({ apiVersion: 1, version })))
+  for (const apiVersion of [0, 2, "1", null])
+    assert.throws(() => Contract.parseVersion(JSON.stringify({ apiVersion, version: "0.2.0" })))
   assert.throws(() => Contract.parseVersion("ancs-bridge: diagnostic\n{"))
 })
 
@@ -22,6 +25,9 @@ test("parses status fixtures and maps safe states", () => {
   assert.equal(ready.deviceAddress, "AA:BB:CC:DD:EE:FF")
   assert.equal(Contract.uiStateFor(unconfigured, true, true, false, ""), "setup-required")
   assert.equal(Contract.uiStateFor(ready, true, true, true, ""), "ready")
+  const unresolved = Contract.statusForFixture({ ...ready, servicesResolved: false })
+  assert.equal(unresolved.servicesResolved, false)
+  assert.equal(Contract.uiStateFor(unresolved, true, true, true, ""), "ready")
   assert.equal(Contract.uiStateFor(stale, true, true, true, ""), "attention")
   assert.equal(Contract.uiStateFor({ ...ready, state: "waiting-for-phone" }, true, true, true, ""), "waiting")
   assert.equal(Contract.uiStateFor(null, false, false, false, "daemon-missing"), "attention")
@@ -53,9 +59,9 @@ test("drops unknown status fields before retaining service state", () => {
 
 test("parses complete doctor and setup JSONL fixtures", () => {
   assert.equal(Contract.parseDoctor(fixture("doctor-pass.json")).checks.length, 7)
-  assert.equal(Contract.parseSetupLines(fixture("setup-events.jsonl")).length, 5)
+  assert.equal(Contract.parseSetupLines(fixture("setup-events.jsonl")).length, 7)
   assert.equal(Contract.parseSetupLines(fixture("setup-errors.jsonl"))[2].recoverable, false)
-  assert.throws(() => Contract.parseSetupEvent('{"v":1,"event":"confirmation-request","kind":"pairing","requestId":"x","deviceName":"iPhone","address":"AA:BB:CC:DD:EE:FF","passkey":"12345"}'))
+  assert.throws(() => Contract.parseSetupEvent('{"v":1,"event":"confirmation-request","kind":"pairing","deviceName":"iPhone","address":"AA:BB:CC:DD:EE:FF","passkey":"12345"}'))
 })
 
 test("fixed process commands never interpolate daemon output", () => {
@@ -71,7 +77,7 @@ test("fixed process commands never interpolate daemon output", () => {
   assert.equal(Commands.setupResponse("cancel"), '{"v":1,"command":"cancel"}\n')
   assert.equal(Commands.setupResponse("confirm"), '{"v":1,"command":"confirm"}\n')
   assert.equal(Commands.setupResponse("reject"), '{"v":1,"command":"reject"}\n')
-  assert.equal(Commands.setupResponse("confirm", "opaque-id", true), '{"v":1,"command":"confirm","requestId":"opaque-id","accept":true}\n')
+  assert.throws(() => Commands.setupResponse("setup"))
   assert.deepEqual(Commands.bluetoothPowerOn(), ["omarchy", "bluetooth", "power", "on"])
   assert.deepEqual(Commands.INSTALL_TERMINAL_ARGV, ["omarchy", "launch", "terminal"])
   assert.deepEqual(Commands.REMOVE_TERMINAL_ARGV, ["omarchy", "launch", "terminal"])
@@ -93,18 +99,15 @@ test("keeps setup copy plain-language and free of daemon diagnostics", () => {
   assert.doesNotMatch(Setup.stepMessage("error"), /JSON|stderr|BlueZ|daemon|reasonCode|error code/i)
 })
 
-test("accepts current confirmation events without a request ID", () => {
-  const event = Contract.parseSetupEvent(JSON.stringify({
-    v: 1,
-    event: "confirmation-request",
-    kind: "pairing",
-    deviceName: "iPhone",
-    address: "AA:BB:CC:DD:EE:FF",
-    passkey: "123456"
-  }))
-
-  assert.equal(event.requestId, null)
-  assert.equal(event.passkey, "123456")
+test("projects both upstream 0.2.0 confirmation examples", () => {
+  const confirmations = Contract.parseSetupLines(fixture("setup-events.jsonl"))
+    .filter(({ event }) => event === "confirmation-request")
+  assert.deepEqual(confirmations, [
+    { v: 1, event: "confirmation-request", kind: "pairing", deviceName: "iPhone",
+      address: "AA:BB:CC:DD:EE:FF", passkey: "123456" },
+    { v: 1, event: "confirmation-request", kind: "existing-bond", deviceName: "iPhone",
+      address: "AA:BB:CC:DD:EE:FF", passkey: null }
+  ])
 })
 
 test("queues refresh requests that arrive during an active refresh", () => {
@@ -135,24 +138,20 @@ test("keeps setup and production service control mutually exclusive", () => {
   assert.match(serviceSource, /Commands\.setupResponse\("cancel"\)/)
   assert.match(serviceSource, /Commands\.systemdEnableNow\(\)/)
   assert.match(serviceSource, /!root\.status\.stale/)
-  assert.match(serviceSource, /function beginSetupProcess\(\) \{\n    root\.setupStep = "pairing"[\s\S]+setupStopProcess\.running = true/)
   assert.doesNotMatch(serviceSource, /if \(root\.serviceActive\) \{\n      setupStopProcess\.running = true/)
   assert.match(serviceSource, /root\.setupStep = "pairingReset"/)
   assert.match(serviceSource, /root\.setupStep = "allowNotifications"/)
   assert.match(serviceSource, /root\.setupStep = accept \? "allowNotifications" : "error"/)
   assert.match(serviceSource, /event\.state === "verifying-ancs" && root\.setupStep !== "allowNotifications" && root\.setupStep !== "complete"/)
-  assert.match(serviceSource, /root\.setupStep = "pairingReset"/)
   assert.match(serviceSource, /property bool setupAllowConfirmed: false/)
   assert.match(serviceSource, /root\.setupAllowConfirmed = true/)
   assert.match(serviceSource, /root\.setupStep = "complete"/)
   assert.match(serviceSource, /setupEnableProcess\.running = true/)
   assert.doesNotMatch(serviceSource, /setupReadyTimer\.restart\(\)/)
-  assert.match(serviceSource, /Contract\.parseVersion\(output\)[\s\S]+setupDoctorProcess\.running = true/)
   assert.doesNotMatch(serviceSource, /root\.setupStep = "welcome"/)
   assert.doesNotMatch(serviceSource, /root\.setupStep = "dependencyReady"/)
   assert.doesNotMatch(serviceSource, /root\.setupStep = "systemReady"/)
   assert.doesNotMatch(serviceSource, /root\.setupStep = "checksReady"/)
-  assert.match(serviceSource, /function continueSetup\(\)/)
   assert.doesNotMatch(serviceSource, /event\.state === "checking-environment"\) root\.setupStep = "doctor"/)
 })
 
@@ -160,7 +159,7 @@ test("runs pairing reset through fixed teardown and verifies daemon and service 
   const serviceSource = fs.readFileSync(path.join(__dirname, "..", "Service.qml"), "utf8")
 
   assert.match(serviceSource, /pairingResetAvailable: PairingReset\.eligible\(root\)/)
-  assert.match(serviceSource, /function beginPairingReset\(\)[\s\S]+if \(!root\.pairingResetAvailable\) return false[\s\S]+root\.pairingResetStep = "cleaning"[\s\S]+pairingResetProcess\.running = true/)
+  assert.match(serviceSource, /function beginPairingReset\(\)[\s\S]+if \(!root\.pairingResetAvailable\) return false[\s\S]+root\.pairingResetStep = "checking"[\s\S]+root\.requestActionRefresh\(\)/)
   assert.doesNotMatch(serviceSource, /function confirmPairingReset\(/)
   assert.match(serviceSource, /command: Commands\.daemon\("teardown", \{ forgetDevice: true \}\)/)
   assert.match(serviceSource, /command: Commands\.systemd\("is-active"\)/)
@@ -170,18 +169,18 @@ test("runs pairing reset through fixed teardown and verifies daemon and service 
   assert.match(serviceSource, /result === "invalid" \|\| root\.pairingResetCheckAttempts >= root\.pairingResetMaxChecks/)
   assert.match(serviceSource, /root\.pairingResetErrorCode = "teardown-failed"/)
   assert.match(serviceSource, /root\.pairingResetErrorCode = "reset-verification-failed"/)
-  assert.match(serviceSource, /function retryPairingReset\(\)[\s\S]+pairingResetProcess\.running = true/)
+  assert.match(serviceSource, /function finishTeardownCheck\(reset\)[\s\S]+pairingResetProcess\.running = true/)
   assert.doesNotMatch(serviceSource, /sudo|pkexec|bluetoothctl|org\.bluez\.Device1\.Connect/)
 })
 
 test("handles missing dependency and service handoff races without false setup states", () => {
   const serviceSource = fs.readFileSync(path.join(__dirname, "..", "Service.qml"), "utf8")
 
-  assert.match(serviceSource, /function startSetupChecks\(\) \{\n    root\.setupStep = root\.daemonAvailable \? "checking" : "install"\n    if \(root\.daemonAvailable\) setupVersionProcess\.running = true/)
   assert.match(serviceSource, /function beginSetup\(\)[\s\S]+root\.startSetupChecks\(\)/)
   assert.match(serviceSource, /property bool setupHandoffCheckPending: false/)
-  assert.match(serviceSource, /if \(exitCode !== 0\) root\.setupHandoffCheckPending = true\n      root\.setupHandoffCheckAttempts = 0\n      root\.refresh\(\)/)
-  assert.match(serviceSource, /function reconcileSetupHandoff\(\)[\s\S]+if \(root\.serviceActive\)[\s\S]+setupHandoffTimer\.restart\(\)/)
+  assert.match(serviceSource, /if \(exitCode !== 0\) root\.setupHandoffCheckPending = true\n    root\.setupHandoffCheckAttempts = 0\n    root\.refresh\(\)/)
+  assert.match(serviceSource, /function reconcileSetupHandoff\(\)[\s\S]+root\.serviceEnabledState === "enabled"[\s\S]+setupHandoffTimer\.restart\(\)/)
+  assert.match(serviceSource, /function startSetupChecks\(\) \{\n    root\.setupStep = root\.apiCompatible \? "checking" : "install"/)
   assert.match(serviceSource, /root\.setupHandoffCheckAttempts >= root\.setupHandoffMaxChecks[\s\S]+root\.setupErrorCode = "service-start-failed"/)
   assert.doesNotMatch(serviceSource, /if \(exitCode === 0\) \{\n        root\.refresh\(\)\n      \} else \{\n        root\.setupErrorCode = "service-start-failed"/)
 })

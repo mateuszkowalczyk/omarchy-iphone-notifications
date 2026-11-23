@@ -192,7 +192,7 @@ Panel {
       if (root.setupActionIndex === 0) {
         Quickshell.execDetached(["wl-copy", Commands.INSTALL_INSTRUCTIONS])
         Quickshell.execDetached(Commands.INSTALL_TERMINAL_ARGV)
-        setup.waitForInstallation()
+        setup.checkSetupDependency()
       } else if (root.setupActionIndex === 1) setup.checkSetupDependency()
       else root.cancelSetup()
     } else if (root.setupStep === "pairingReset") {
@@ -525,7 +525,7 @@ Panel {
       }
 
       Text {
-        visible: root.setupStep === "confirmation"
+        visible: root.setupStep === "confirmation" && !root.bridgeService.setupExistingBond
         width: parent.width
         text: root.bridgeService ? root.bridgeService.setupPasskey : ""
         color: root.contentForeground
@@ -538,7 +538,9 @@ Panel {
       Text {
         visible: root.setupStep === "confirmation"
         width: parent.width
-        text: "<b>First</b> tap &quot;Pair&quot; on your iPhone, <b>after that</b> confirm here."
+        text: root.bridgeService && root.bridgeService.setupExistingBond
+          ? "Confirm to use the existing Bluetooth pairing with your iPhone."
+          : "<b>First</b> tap &quot;Pair&quot; on your iPhone, <b>after that</b> confirm here."
         textFormat: Text.RichText
         color: root.secondaryForeground
         font.family: Style.font.family
@@ -617,6 +619,7 @@ Panel {
 
         Button {
           visible: root.setupStep === "complete"
+          enabled: !!(root.bridgeService && root.bridgeService.setupDoneAvailable)
           text: "Done"
           foreground: root.contentForeground
           fontFamily: Style.font.family

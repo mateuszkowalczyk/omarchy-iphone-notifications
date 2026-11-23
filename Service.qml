@@ -30,6 +30,7 @@ Item {
   property bool serviceStarting: false
   property bool serviceChanging: false
   property bool serviceDesiredActive: false
+  property bool serviceControlChecking: false
   property string serviceControlAction: ""
   property string serviceControlError: ""
   property var status: null
@@ -37,38 +38,51 @@ Item {
   property string diagnosticCode: ""
   property bool refreshing: false
   property bool refreshPending: false
+  property bool actionCheckQueued: false
   property bool setupActive: false
   property string setupStep: "idle"
   property string setupErrorCode: ""
+  property bool setupDependencyPending: false
+  property bool setupPairingRequested: false
+  property bool setupLaunchPending: false
   property string setupDeviceName: ""
   property string setupPasskey: ""
-  property string setupRequestId: ""
+  property bool setupExistingBond: false
   property bool setupCompleteReceived: false
   property bool setupAllowConfirmed: false
   property bool setupCancelRequested: false
   property bool setupCleanupPending: false
+  property bool setupHandoffAuthorized: false
   property bool setupHandoffCheckPending: false
   property int setupHandoffCheckAttempts: 0
   readonly property int setupHandoffMaxChecks: 5
   readonly property bool setupBusy: root.setupActive && ["pairingReset", "install", "allowNotifications", "error", "complete"].indexOf(root.setupStep) === -1
-  readonly property string setupTitle: Setup.stepTitle(root.setupStep)
+  readonly property string setupTitle: root.setupStep === "confirmation" && root.setupExistingBond
+    ? "Use the existing pairing?" : Setup.stepTitle(root.setupStep)
   readonly property string setupMessage: root.setupStep === "error"
     ? Setup.errorMessage(root.setupErrorCode) : Setup.stepMessage(root.setupStep)
+  readonly property bool setupDoneAvailable: root.setupStep === "complete" && !setupProcess.running
+    && !root.setupDependencyPending && !setupEnableProcess.running && !root.setupHandoffCheckPending
   property bool pairingResetActive: false
   property string pairingResetStep: "idle"
   property string pairingResetErrorCode: ""
+  property string pairingResetTargetAddress: ""
+  property bool pairingResetTeardownSucceeded: false
+  property bool pairingResetTeardownAttempted: false
   property int pairingResetCheckAttempts: 0
   readonly property int pairingResetMaxChecks: 5
   readonly property bool pairingResetAvailable: PairingReset.eligible(root)
     && !root.setupActive && !root.serviceChanging && !root.pairingResetActive && !root.removalActive
   readonly property bool pairingResetBusy: root.pairingResetActive
-    && (root.pairingResetStep === "cleaning" || root.pairingResetStep === "verifying")
+    && ["checking", "cleaning", "verifying"].indexOf(root.pairingResetStep) !== -1
   readonly property string pairingResetTitle: PairingReset.stepTitle(root.pairingResetStep)
   readonly property string pairingResetMessage: PairingReset.stepMessage(root.pairingResetStep, root.pairingResetErrorCode)
   property bool removalActive: false
   property string removalStep: "idle"
   property bool removalRemovePackage: false
   property string removalErrorCode: ""
+  property string removalTargetAddress: ""
+  property bool removalTeardownAttempted: false
   property int removalCheckAttempts: 0
   readonly property int removalMaxChecks: 5
   property bool removalProcessStarted: false
@@ -81,7 +95,7 @@ Item {
   readonly property bool removalAvailable: IntegrationRemoval.eligible(root)
     && !root.setupActive && !root.serviceChanging && !root.pairingResetActive && !root.removalActive
   readonly property bool removalBusy: root.removalActive
-    && (root.removalStep === "cleaning" || root.removalStep === "verifying")
+    && ["checking", "cleaning", "verifying"].indexOf(root.removalStep) !== -1
   readonly property string removalTitle: IntegrationRemoval.stepTitle(root.removalStep, root.removalErrorCode)
   readonly property string removalMessage: IntegrationRemoval.stepMessage(
     root.removalStep, root.removalErrorCode, root.removalRemovePackage)
@@ -89,6 +103,7 @@ Item {
   property double lastPowerCommandMs: 0
   readonly property int nextPowerRetryMs: Commands.backoffDelay(root.powerAttempt)
   readonly property bool serviceToggleAvailable: root.daemonAvailable && root.apiCompatible
+    && (root.serviceState === "active" || root.serviceState === "inactive")
     && !root.setupActive && !root.pairingResetActive && !root.removalActive
   readonly property bool serviceToggleChecked: root.serviceChanging ? root.serviceDesiredActive : root.serviceActive
 
@@ -122,11 +137,10 @@ Item {
   function toggleService() {
     if (!root.serviceToggleAvailable || root.serviceChanging) return false
     root.serviceDesiredActive = !root.serviceActive
-    root.serviceControlAction = root.serviceDesiredActive ? "start" : "stop"
-    root.serviceStarting = root.serviceDesiredActive
     root.serviceControlError = ""
     root.serviceChanging = true
-    serviceControlProcess.running = true
+    root.serviceControlChecking = true
+    root.requestActionRefresh()
     return true
   }
 
@@ -137,11 +151,13 @@ Item {
     root.setupErrorCode = ""
     root.setupDeviceName = ""
     root.setupPasskey = ""
-    root.setupRequestId = ""
+    root.setupPairingRequested = false
+    root.setupLaunchPending = false
     root.setupCompleteReceived = false
     root.setupAllowConfirmed = false
     root.setupCancelRequested = false
     root.setupCleanupPending = false
+    root.setupHandoffAuthorized = false
     root.resetSetupHandoffCheck()
     root.startSetupChecks()
     return true
@@ -151,63 +167,92 @@ Item {
     return root.beginSetup()
   }
 
-  function waitForInstallation() {
-    if (!root.setupActive) return false
-    root.setupStep = "install"
-    root.setupErrorCode = ""
-    setupInstallTimer.restart()
-    root.checkSetupDependency()
-    return true
-  }
-
   function checkSetupDependency() {
-    if (!root.setupActive || root.setupStep !== "install" || setupVersionProcess.running || setupDoctorProcess.running) return false
-    setupVersionProcess.running = true
+    if (!root.setupActive || root.setupDependencyPending || setupDoctorProcess.running
+      || (root.setupStep !== "install" && root.setupStep !== "checking"
+        && !(root.setupStep === "complete" && root.setupHandoffAuthorized))) return false
+    root.setupDependencyPending = true
+    if (root.setupPairingRequested || root.setupHandoffAuthorized) root.requestActionRefresh()
+    else if (!root.refreshing) root.refresh()
     return true
   }
 
   function startSetupChecks() {
-    root.setupStep = root.daemonAvailable ? "checking" : "install"
-    if (root.daemonAvailable) setupVersionProcess.running = true
-    else root.waitForInstallation()
+    root.setupStep = root.apiCompatible ? "checking" : "install"
+    if (root.setupStep === "install") setupInstallTimer.start()
+    root.checkSetupDependency()
   }
 
   function continueSetup() {
     if (!root.setupActive || root.setupBusy) return false
     root.setupErrorCode = ""
     if (root.setupStep === "pairingReset") {
-      root.beginSetupProcess()
-      return true
+      root.setupPairingRequested = true
+      root.setupStep = "checking"
+      return root.checkSetupDependency()
     }
     if (root.setupStep === "allowNotifications") {
       root.setupAllowConfirmed = true
       root.setupStep = "complete"
-      if (root.setupCompleteReceived && !setupProcess.running) root.startServiceAfterSetup()
+      if (root.setupCompleteReceived && !setupProcess.running) root.requestSetupHandoff()
       return true
     }
     return false
   }
 
-  function handleSetupDependency(exitCode, output) {
-    if (!root.setupActive) return
-    if (exitCode !== 0) {
+  function finishSetupDependencyCheck() {
+    if (!root.setupDependencyPending || root.actionCheckQueued) return
+    root.setupDependencyPending = false
+    if (!root.setupActive || root.setupCancelRequested) return
+    var pairingRequested = root.setupPairingRequested
+    root.setupPairingRequested = false
+    var launchPending = root.setupLaunchPending
+    root.setupLaunchPending = false
+    if (!root.apiCompatible) {
       root.setupStep = "install"
-      setupInstallTimer.restart()
+      setupInstallTimer.start()
       return
     }
-    try {
-      Contract.parseVersion(output)
-      setupInstallTimer.stop()
-      setupDoctorProcess.running = true
-    } catch (error) {
-      setupInstallTimer.stop()
-      root.setupErrorCode = "unsupported-api-version"
+    setupInstallTimer.stop()
+    if (!root.status || root.commandError) {
+      root.setupErrorCode = "status-unavailable"
       root.setupStep = "error"
+    } else if (root.serviceState === "unknown" || root.serviceEnabledState === "unknown") {
+      root.setupErrorCode = "service-status-unavailable"
+      root.setupStep = "error"
+    } else if (root.setupHandoffAuthorized) {
+      if (root.status.state === "unconfigured" || !root.status.deviceAddress) {
+        root.setupErrorCode = "service-start-failed"
+        root.setupStep = "error"
+      } else {
+        root.setupStep = "complete"
+        if (!root.serviceActive || root.serviceEnabledState !== "enabled")
+          setupEnableProcess.running = true
+      }
+    } else if (root.status.state !== "unconfigured") {
+      // Installing a replacement binary does not invalidate an existing setup.
+      root.setupActive = false
+      root.setupStep = "idle"
+    } else if (launchPending) {
+      if (root.serviceState === "inactive") setupProcess.running = true
+      else {
+        root.setupErrorCode = "service-stop-failed"
+        root.setupStep = "error"
+      }
+    } else if (pairingRequested) {
+      root.beginSetupProcess()
+    } else {
+      root.setupStep = "checking"
+      setupDoctorProcess.running = true
     }
   }
 
   function handleDoctor(exitCode, output) {
     if (!root.setupActive) return
+    if (!root.apiCompatible) {
+      root.startSetupChecks()
+      return
+    }
     if (exitCode !== 0) {
       root.setupErrorCode = "doctor-failed"
       root.setupStep = "error"
@@ -228,11 +273,32 @@ Item {
   }
 
   function beginSetupProcess() {
+    if (!root.apiCompatible) {
+      root.startSetupChecks()
+      return
+    }
     root.setupStep = "pairing"
     // Always stop the production unit first. An unconfigured enabled unit can
     // be in a restart loop even when the cached is-active result is false.
     // Starting setup without this stop lets the two daemon processes compete.
     setupStopProcess.running = true
+  }
+
+  function finishSetupStop(exitCode) {
+    if (root.setupCancelRequested) {
+      root.finishCanceledSetupIfReady()
+      return
+    }
+    if (!root.setupActive) return
+    if (exitCode !== 0) {
+      root.setupErrorCode = "service-stop-failed"
+      root.setupStep = "error"
+      return
+    }
+    // The executable may have changed while systemd was stopping the unit.
+    root.setupLaunchPending = true
+    root.setupDependencyPending = true
+    root.requestActionRefresh()
   }
 
   function handleSetupLine(line) {
@@ -246,7 +312,7 @@ Item {
       } else if (event.event === "confirmation-request") {
         root.setupDeviceName = event.deviceName
         root.setupPasskey = event.passkey || ""
-        root.setupRequestId = event.requestId
+        root.setupExistingBond = event.kind === "existing-bond"
         root.setupStep = "confirmation"
       } else if (event.event === "complete") {
         root.setupCompleteReceived = true
@@ -258,14 +324,15 @@ Item {
     } catch (error) {
       root.setupErrorCode = "invalid-setup-output"
       root.setupStep = "error"
-      root.setupProcess.running = false
+      setupProcess.running = false
     }
   }
 
   function confirmPairing(accept) {
     if (!root.setupActive || root.setupStep !== "confirmation" || !setupProcess.running)
       return false
-    setupProcess.write(Commands.setupResponse(accept ? "confirm" : "reject", root.setupRequestId, accept))
+    if (accept && !root.apiCompatible) return false
+    setupProcess.write(Commands.setupResponse(accept ? "confirm" : "reject"))
     root.setupStep = accept ? "allowNotifications" : "error"
     if (!accept) root.setupErrorCode = "pairing-rejected"
     return true
@@ -274,8 +341,10 @@ Item {
   function retrySetup() {
     if (!root.setupActive || root.setupBusy) return false
     root.setupErrorCode = ""
-    root.setupCompleteReceived = false
-    root.setupAllowConfirmed = false
+    if (!root.setupHandoffAuthorized) {
+      root.setupCompleteReceived = false
+      root.setupAllowConfirmed = false
+    }
     root.resetSetupHandoffCheck()
     root.startSetupChecks()
     return true
@@ -285,13 +354,16 @@ Item {
     if (!root.setupActive) return false
     root.setupCancelRequested = true
     var processWasRunning = setupProcess.running || setupStopProcess.running
-      || setupVersionProcess.running || setupDoctorProcess.running || setupEnableProcess.running
+      || setupDoctorProcess.running || setupEnableProcess.running
     if (setupProcess.running) {
       setupProcess.write(Commands.setupResponse("cancel"))
       setupProcess.running = false
     }
     setupStopProcess.running = false
-    setupVersionProcess.running = false
+    root.setupDependencyPending = false
+    root.actionCheckQueued = false
+    root.setupPairingRequested = false
+    root.setupLaunchPending = false
     setupDoctorProcess.running = false
     setupEnableProcess.running = false
     setupInstallTimer.stop()
@@ -311,32 +383,61 @@ Item {
     root.setupCompleteReceived = false
     root.setupAllowConfirmed = false
     root.setupCleanupPending = false
+    root.setupHandoffAuthorized = false
     root.resetSetupHandoffCheck()
   }
 
   function finishCanceledSetupIfReady() {
     if (!root.setupCleanupPending) return
-    if (setupProcess.running || setupStopProcess.running || setupVersionProcess.running
+    if (setupProcess.running || setupStopProcess.running
       || setupDoctorProcess.running || setupEnableProcess.running) return
     root.resetCanceledSetup()
   }
 
   function finishSetup() {
-    if (root.setupStep !== "complete" || setupProcess.running) return false
+    if (!root.setupDoneAvailable) return false
     root.setupActive = false
     root.setupStep = "idle"
     root.setupErrorCode = ""
     root.setupCompleteReceived = false
     root.setupAllowConfirmed = false
+    root.setupHandoffAuthorized = false
     root.resetSetupHandoffCheck()
     root.refresh()
     return true
   }
 
-  function startServiceAfterSetup() {
+  function requestSetupHandoff() {
     if (!root.setupActive || !root.setupCompleteReceived || !root.setupAllowConfirmed) return
-    if (setupEnableProcess.running || root.setupHandoffCheckPending) return
-    setupEnableProcess.running = true
+    root.setupHandoffAuthorized = true
+    if (!root.apiCompatible) root.startSetupChecks()
+    else root.checkSetupDependency()
+  }
+
+  function finishSetupProcess(exitCode) {
+    if (root.setupCancelRequested) {
+      root.finishCanceledSetupIfReady()
+      return
+    }
+    if (!root.setupActive) return
+    if (exitCode === 0 && root.setupCompleteReceived) {
+      if (root.setupAllowConfirmed) root.requestSetupHandoff()
+      else root.setupStep = "allowNotifications"
+    } else if (root.setupStep !== "error") {
+      root.setupErrorCode = "setup-failed"
+      root.setupStep = "error"
+    }
+  }
+
+  function finishSetupEnable(exitCode) {
+    if (root.setupCancelRequested) {
+      root.finishCanceledSetupIfReady()
+      return
+    }
+    if (!root.setupActive) return
+    if (exitCode !== 0) root.setupHandoffCheckPending = true
+    root.setupHandoffCheckAttempts = 0
+    root.refresh()
   }
 
   function resetSetupHandoffCheck() {
@@ -351,7 +452,8 @@ Item {
       root.resetSetupHandoffCheck()
       return
     }
-    if (root.serviceActive) {
+    if (root.apiCompatible && !root.commandError && root.serviceActive
+      && root.serviceEnabledState === "enabled") {
       root.resetSetupHandoffCheck()
       return
     }
@@ -379,22 +481,40 @@ Item {
     root.serviceDisabled = action === "stop"
     root.serviceStarting = action === "start"
     root.serviceChanging = true
-    root.refresh()
+    root.requestActionRefresh()
+  }
+
+  function finishServiceControlCheck() {
+    root.serviceControlChecking = false
+    if (!root.apiCompatible || root.serviceState === "unknown"
+      || root.serviceActive === root.serviceDesiredActive) {
+      root.serviceChanging = false
+      if (root.apiCompatible && root.serviceState === "unknown")
+        root.serviceControlError = "service-check-failed"
+      return
+    }
+    root.serviceControlAction = root.serviceDesiredActive ? "start" : "stop"
+    root.serviceStarting = root.serviceDesiredActive
+    serviceControlProcess.running = true
   }
 
   function beginPairingReset() {
     if (!root.pairingResetAvailable) return false
     root.pairingResetActive = true
-    root.pairingResetStep = "cleaning"
+    root.pairingResetTargetAddress = root.status.deviceAddress
+    root.pairingResetTeardownSucceeded = false
+    root.pairingResetTeardownAttempted = false
+    root.pairingResetStep = "checking"
     root.pairingResetErrorCode = ""
-    root.pairingResetCheckAttempts = 0
-    pairingResetProcess.running = true
+    root.requestActionRefresh()
     return true
   }
 
   function beginRemoval() {
     if (!root.removalAvailable) return false
     root.removalActive = true
+    root.removalTargetAddress = root.status.deviceAddress
+    root.removalTeardownAttempted = false
     root.removalStep = "confirm"
     root.removalRemovePackage = false
     root.removalErrorCode = ""
@@ -406,11 +526,9 @@ Item {
     if (!root.removalActive || root.removalStep !== "confirm" || removalProcess.running)
       return false
     root.removalRemovePackage = removePackage === true
-    root.removalStep = "cleaning"
+    root.removalStep = "checking"
     root.removalErrorCode = ""
-    root.removalCheckAttempts = 0
-    root.startRemovalMonitor()
-    removalProcess.running = true
+    root.requestActionRefresh()
     return true
   }
 
@@ -421,14 +539,18 @@ Item {
   }
 
   function retryRemoval() {
-    if (!root.removalActive || root.removalStep !== "error" || removalProcess.running)
-      return false
-    root.removalStep = "cleaning"
+    if (!root.removalActive || root.removalStep !== "error" || removalProcess.running) return false
+    root.removalStep = "checking"
     root.removalErrorCode = ""
+    root.requestActionRefresh()
+    return true
+  }
+
+  function launchRemovalTeardown() {
+    root.removalStep = "cleaning"
     root.removalCheckAttempts = 0
     root.startRemovalMonitor()
     removalProcess.running = true
-    return true
   }
 
   function backFromRemoval() {
@@ -452,6 +574,7 @@ Item {
     root.removalStep = "idle"
     root.removalRemovePackage = false
     root.removalErrorCode = ""
+    root.removalTargetAddress = ""
     root.removalCheckAttempts = 0
     root.removalProcessStarted = false
     root.removalStartedAtMs = 0
@@ -498,11 +621,11 @@ Item {
     root.removalStep = "verifying"
     root.removalErrorCode = ""
     root.removalCheckAttempts = 0
-    root.refresh()
+    root.requestActionRefresh()
   }
 
   function reconcileRemoval() {
-    if (!root.removalActive || root.removalStep !== "verifying") return
+    if (root.actionCheckQueued || !root.removalActive || root.removalStep !== "verifying") return
     var result = IntegrationRemoval.verificationResult(
       root.status, root.serviceState, root.serviceEnabledState, root.commandError)
     if (result === "success") {
@@ -533,11 +656,54 @@ Item {
   function retryPairingReset() {
     if (!root.pairingResetActive || root.pairingResetStep !== "error"
       || pairingResetProcess.running) return false
-    root.pairingResetStep = "cleaning"
+    root.pairingResetStep = "checking"
     root.pairingResetErrorCode = ""
-    root.pairingResetCheckAttempts = 0
-    pairingResetProcess.running = true
+    root.requestActionRefresh()
     return true
+  }
+
+  function finishTeardownCheck(reset) {
+    var target = reset ? root.pairingResetTargetAddress : root.removalTargetAddress
+    var priorSuccess = reset ? root.pairingResetTeardownSucceeded
+      : root.removalExitCode === 0 && root.removalExitStatus === 0
+    var attemptedTeardown = reset ? root.pairingResetTeardownAttempted : root.removalTeardownAttempted
+    var eligible = reset ? PairingReset.eligible(root) : IntegrationRemoval.eligible(root)
+    var error = ""
+    var verifyOnly = false
+    if (!root.apiCompatible) error = "compatible-daemon-required"
+    else if (!root.commandError && root.status) {
+      // Retry can verify an already successful teardown without launching it again.
+      verifyOnly = priorSuccess && root.status.state === "unconfigured"
+      // In 0.2.0 this stale result is synthesized from current configuration,
+      // not taken from the runtime snapshot. It is safe only for an existing retry.
+      var stoppedWithConfiguration = attemptedTeardown && root.serviceState === "inactive"
+        && root.status.state === "error" && root.status.stale && root.status.pid === null
+        && root.status.reasonCode === "daemon-not-running"
+      if (!verifyOnly && ((!eligible && !stoppedWithConfiguration) || root.status.deviceAddress !== target))
+        error = "cleanup-target-unavailable"
+    } else error = "cleanup-target-unavailable"
+
+    if (reset) {
+      if (error) {
+        root.pairingResetStep = "error"
+        root.pairingResetErrorCode = error
+      } else {
+        root.pairingResetCheckAttempts = 0
+        root.pairingResetStep = verifyOnly ? "verifying" : "cleaning"
+        if (verifyOnly) root.reconcilePairingReset()
+        else {
+          root.pairingResetTeardownSucceeded = false
+          pairingResetProcess.running = true
+        }
+      }
+    } else if (error) {
+      root.removalStep = "error"
+      root.removalErrorCode = error
+    } else if (verifyOnly) {
+      root.removalStep = "verifying"
+      root.removalCheckAttempts = 0
+      root.reconcileRemoval()
+    } else root.launchRemovalTeardown()
   }
 
   function backFromPairingReset() {
@@ -552,19 +718,20 @@ Item {
   }
 
   function handlePairingResetExit(exitCode) {
-    if (!root.pairingResetActive) return
+    if (!root.pairingResetActive || root.pairingResetStep !== "cleaning") return
     if (exitCode !== 0) {
       root.pairingResetStep = "error"
       root.pairingResetErrorCode = "teardown-failed"
       return
     }
+    root.pairingResetTeardownSucceeded = true
     root.pairingResetStep = "verifying"
     root.pairingResetCheckAttempts = 0
-    root.refresh()
+    root.requestActionRefresh()
   }
 
   function reconcilePairingReset() {
-    if (!root.pairingResetActive || root.pairingResetStep !== "verifying") return
+    if (root.actionCheckQueued || !root.pairingResetActive || root.pairingResetStep !== "verifying") return
     var result = PairingReset.verificationResult(
       root.status, root.serviceState, root.serviceEnabledState, root.commandError)
     if (result === "success") {
@@ -591,6 +758,19 @@ Item {
   property bool _serviceDone: false
   property bool _serviceEnabledDone: false
 
+  function requestActionRefresh() {
+    // Never let a probe begun before an exclusive action authorize that action.
+    root.actionCheckQueued = root.refreshing
+    root.refresh()
+  }
+
+  function finishMutationCheck() {
+    if (root.actionCheckQueued) return
+    if (root.serviceControlChecking) root.finishServiceControlCheck()
+    else if (root.pairingResetActive && root.pairingResetStep === "checking") root.finishTeardownCheck(true)
+    else if (root.removalActive && root.removalStep === "checking") root.finishTeardownCheck(false)
+  }
+
   function refresh() {
     if (root.refreshing) {
       root.refreshPending = true
@@ -598,6 +778,7 @@ Item {
     }
     root.refreshing = true
     root.refreshPending = false
+    root.actionCheckQueued = false
     root.commandError = ""
     root.diagnosticCode = ""
     root._versionOutput = ""
@@ -618,9 +799,10 @@ Item {
   function finishDataRefresh() {
     if (!root._statusDone || !root._serviceDone || !root._serviceEnabledDone) return
     root.refreshing = false
-    if (root.serviceChanging && root.serviceControlAction === "") {
+    if (!root.actionCheckQueued && root.serviceChanging
+      && !root.serviceControlChecking && root.serviceControlAction === "") {
       var startedFresh = root.serviceDesiredActive && root.serviceActive && root.status && !root.status.stale
-      var stopped = !root.serviceDesiredActive && !root.serviceActive
+      var stopped = !root.serviceDesiredActive && root.serviceState === "inactive"
       if (startedFresh || stopped) {
         root.serviceChanging = false
         root.serviceStarting = false
@@ -629,6 +811,8 @@ Item {
     root.reconcileSetupHandoff()
     root.reconcilePairingReset()
     root.reconcileRemoval()
+    root.finishMutationCheck()
+    root.finishSetupDependencyCheck()
     root.startPendingRefresh()
   }
 
@@ -698,70 +882,112 @@ Item {
     }
   }
 
-  Process {
+  function finishStatusCheck(exitCode) {
+    root.parseStatusResult(exitCode)
+    root._statusDone = true
+    root.finishDataRefresh()
+  }
+
+  function finishServiceActiveCheck(exitCode) {
+    root.serviceActive = exitCode === 0
+    root.serviceState = exitCode === 0 ? "active" : (exitCode === 3 ? "inactive" : "unknown")
+    root._serviceDone = true
+    root.finishDataRefresh()
+  }
+
+  function finishServiceEnabledCheck(output) {
+    var state = output.trim()
+    root.serviceEnabledState = state === "enabled" ? "enabled" : (state === "disabled" ? "disabled" : "unknown")
+    root._serviceEnabledDone = true
+    root.finishDataRefresh()
+  }
+
+  function finishVersionCheck(exitCode) {
+    if (root.parseVersionResult(exitCode)) {
+      root.beginDataRefresh()
+      return
+    }
+    root.refreshing = false
+    if (!root.actionCheckQueued && root.serviceChanging
+      && !root.serviceControlChecking && root.serviceControlAction === "") {
+      root.serviceChanging = false
+      root.serviceStarting = false
+    }
+    if (!root.actionCheckQueued && root.pairingResetActive && root.pairingResetStep === "verifying") {
+      root.pairingResetStep = "error"
+      root.pairingResetErrorCode = "reset-verification-failed"
+    }
+    if (!root.actionCheckQueued && root.removalActive && root.removalStep === "verifying") {
+      root.removalStep = "error"
+      root.removalErrorCode = "removal-verification-failed"
+    }
+    root.reconcileSetupHandoff()
+    root.finishMutationCheck()
+    root.finishSetupDependencyCheck()
+    root.startPendingRefresh()
+  }
+
+  component LaunchCheckedProcess: Process {
+    id: checkedProcess
+    property bool didStart: false
+    signal failedToStart()
+
+    onStarted: checkedProcess.didStart = true
+    onRunningChanged: {
+      // Quickshell 0.3 emits no exited signal when the child cannot launch.
+      if (running) return
+      if (!checkedProcess.didStart) checkedProcess.failedToStart()
+      checkedProcess.didStart = false
+    }
+  }
+
+  LaunchCheckedProcess {
     id: versionProcess
     command: Commands.daemon("version")
     stdout: StdioCollector { id: versionStdout; waitForEnd: true; onStreamFinished: root._versionOutput = text }
     stderr: StdioCollector { id: versionStderr; waitForEnd: true }
+    onFailedToStart: root.finishVersionCheck(127)
     onExited: function(exitCode) {
       root._versionOutput = String(versionStdout.text || root._versionOutput || "")
-      if (root.parseVersionResult(exitCode)) root.beginDataRefresh()
-      else {
-        root.refreshing = false
-        if (root.pairingResetActive && root.pairingResetStep === "verifying") {
-          root.pairingResetStep = "error"
-          root.pairingResetErrorCode = "reset-verification-failed"
-        }
-        if (root.removalActive && root.removalStep === "verifying") {
-          root.removalStep = "error"
-          root.removalErrorCode = "removal-verification-failed"
-        }
-        root.startPendingRefresh()
-      }
+      root.finishVersionCheck(exitCode)
     }
   }
 
-  Process {
+  LaunchCheckedProcess {
     id: statusProcess
     command: Commands.daemon("status")
     stdout: SplitParser { onRead: function(line) { root.handleStatusLine(line) } }
     stderr: StdioCollector { id: statusStderr; waitForEnd: true }
-    onExited: function(exitCode) {
-      root.parseStatusResult(exitCode)
-      root._statusDone = true
-      root.finishDataRefresh()
-    }
+    onFailedToStart: root.finishStatusCheck(127)
+    onExited: function(exitCode) { root.finishStatusCheck(exitCode) }
   }
 
-  Process {
+  LaunchCheckedProcess {
     id: serviceProcess
     command: Commands.systemd("is-active")
     stderr: StdioCollector { id: serviceStderr; waitForEnd: true }
-    onExited: function(exitCode) {
-      root.serviceActive = exitCode === 0
-      root.serviceState = exitCode === 0 ? "active" : (exitCode === 3 ? "inactive" : "unknown")
-      root._serviceDone = true
-      root.finishDataRefresh()
+    onFailedToStart: root.finishServiceActiveCheck(127)
+    onExited: function(exitCode, exitStatus) {
+      root.finishServiceActiveCheck(exitStatus === 0 ? exitCode : 127)
     }
   }
 
-  Process {
+  LaunchCheckedProcess {
     id: serviceEnabledProcess
     command: Commands.systemd("is-enabled")
     stdout: StdioCollector { id: serviceEnabledStdout; waitForEnd: true }
     stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) {
-      var state = String(serviceEnabledStdout.text || "").trim()
-      root.serviceEnabledState = state === "enabled" ? "enabled" : (state === "disabled" ? "disabled" : "unknown")
-      root._serviceEnabledDone = true
-      root.finishDataRefresh()
-    }
+    onFailedToStart: root.finishServiceEnabledCheck("")
+    onExited: root.finishServiceEnabledCheck(String(serviceEnabledStdout.text || ""))
   }
 
-  Process {
+  LaunchCheckedProcess {
     id: serviceControlProcess
     command: root.serviceControlAction !== "" ? Commands.systemd(root.serviceControlAction) : []
-    onExited: function(exitCode) { root.handleServiceControlExit(exitCode) }
+    onFailedToStart: root.handleServiceControlExit(127)
+    onExited: function(exitCode, exitStatus) {
+      root.handleServiceControlExit(exitStatus === 0 ? exitCode : 127)
+    }
   }
 
   Process {
@@ -770,31 +996,27 @@ Item {
     onExited: function(exitCode) { root.handlePowerExit(exitCode) }
   }
 
-  Process {
+  LaunchCheckedProcess {
     id: pairingResetProcess
     command: Commands.daemon("teardown", { forgetDevice: true })
     stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) { root.handlePairingResetExit(exitCode) }
+    onDidStartChanged: if (didStart) root.pairingResetTeardownAttempted = true
+    onFailedToStart: root.handlePairingResetExit(127)
+    onExited: function(exitCode, exitStatus) {
+      root.handlePairingResetExit(exitStatus === 0 ? exitCode : 127)
+    }
   }
 
   Process {
     id: removalProcess
     command: Commands.daemon("teardown", { forgetDevice: true })
     // No stdout/stderr parser: discard arbitrary daemon output, including errors.
-    onStarted: root.removalProcessStarted = true
+    onStarted: {
+      root.removalProcessStarted = true
+      root.removalTeardownAttempted = true
+    }
     onRunningChanged: Qt.callLater(function() { root.checkRemovalProcess() })
     onExited: function(exitCode, exitStatus) { root.handleRemovalExit(exitCode, exitStatus) }
-  }
-
-  Process {
-    id: setupVersionProcess
-    command: Commands.daemon("version")
-    stdout: StdioCollector { id: setupVersionStdout; waitForEnd: true }
-    stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) {
-      if (root.setupCancelRequested) root.finishCanceledSetupIfReady()
-      else root.handleSetupDependency(exitCode, String(setupVersionStdout.text || ""))
-    }
   }
 
   Process {
@@ -808,21 +1030,13 @@ Item {
     }
   }
 
-  Process {
+  LaunchCheckedProcess {
     id: setupStopProcess
     command: Commands.systemd("stop")
     stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) {
-      if (root.setupCancelRequested) {
-        root.finishCanceledSetupIfReady()
-        return
-      }
-      if (!root.setupActive) return
-      if (exitCode === 0) setupProcess.running = true
-      else {
-        root.setupErrorCode = "service-stop-failed"
-        root.setupStep = "error"
-      }
+    onFailedToStart: root.finishSetupStop(127)
+    onExited: function(exitCode, exitStatus) {
+      root.finishSetupStop(exitStatus === 0 ? exitCode : 127)
     }
   }
 
@@ -832,37 +1046,15 @@ Item {
     stdinEnabled: true
     stdout: SplitParser { onRead: function(line) { root.handleSetupLine(line) } }
     stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) {
-      if (root.setupCancelRequested) {
-        root.finishCanceledSetupIfReady()
-        return
-      }
-      if (!root.setupActive) return
-      if (exitCode === 0 && root.setupCompleteReceived) {
-        if (root.setupAllowConfirmed) root.startServiceAfterSetup()
-        else root.setupStep = "allowNotifications"
-      }
-      else if (root.setupStep !== "error") {
-        root.setupErrorCode = "setup-failed"
-        root.setupStep = "error"
-      }
-    }
+    onExited: function(exitCode) { root.finishSetupProcess(exitCode) }
   }
 
-  Process {
+  LaunchCheckedProcess {
     id: setupEnableProcess
     command: Commands.systemdEnableNow()
     stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) {
-      if (root.setupCancelRequested) {
-        root.finishCanceledSetupIfReady()
-        return
-      }
-      if (!root.setupActive) return
-      if (exitCode !== 0) root.setupHandoffCheckPending = true
-      root.setupHandoffCheckAttempts = 0
-      root.refresh()
-    }
+    onFailedToStart: root.finishSetupEnable(127)
+    onExited: function(exitCode) { root.finishSetupEnable(exitCode) }
   }
 
   Timer {

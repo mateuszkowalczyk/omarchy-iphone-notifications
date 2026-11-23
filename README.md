@@ -15,18 +15,30 @@ Use `omarchy plugin add REPOSITORY_URL --enable`, replacing `REPOSITORY_URL`
 with the plugin URL supplied by its maintainer.
 
 Then open **iPhone notifications** from its bar icon and choose **Start setup**.
-If the daemon is missing, follow the wizard's visible-terminal instructions to
-review and build the [public, pinned PKGBUILD](https://github.com/mateuszkowalczyk/ancs-bridge/blob/9063449e9d0da31df9b5c4860308d8ffcbaebd85/PKGBUILD),
-then return to the wizard. See the [package guide](docs/daemon-package.md) for
-the full review and install steps. The plugin does not run the recipe or package
+The plugin requires exactly `ancs-bridge` **0.2.0** with machine API **1**.
+If the daemon is missing or incompatible, follow the wizard's visible-terminal
+instructions to review and build the [pinned PKGBUILD](https://github.com/mateuszkowalczyk/ancs-bridge/blob/2c61b5ef421366892e10046411dc34af18fd182c/PKGBUILD).
+See the [package guide](docs/daemon-package.md) for the full review and install
+steps. The plugin does not run the recipe or package
 manager. Follow the wizard to pair: open iPhone **Settings → Bluetooth**, select
 **omarchy**, check the matching passkey, and allow notifications when asked.
 
 The tested target is Omarchy 4, Quickshell 0.3, BlueZ 5.87, the validated Intel
 Bluetooth controller, and a physical iPhone. Other adapters are experimental.
-This implementation uses temporary `ancs-bridge` 0.1.0 / machine API v1; broader
-hardware, privacy/security, and release validation remain outstanding. This is
-not a release-readiness claim.
+Broader hardware, privacy/security, and release validation remain outstanding.
+
+### Upgrade an existing installation
+
+Build and install the pinned package in place. If the service was running,
+restart it yourself to load the new executable:
+
+```sh
+systemctl --user restart ancs-bridge.service
+```
+
+Return to the panel. Keep your current iPhone pairing and configuration; the
+upgrade does not require re-pairing or configuration migration. Leave a service
+that was stopped stopped, unless you want to start it.
 
 ## Using and reconnecting
 
@@ -71,5 +83,5 @@ the daemon's public cleanup command as your user:
 ancs-bridge teardown --forget-device
 ```
 
-See the daemon's [CLI and cleanup documentation](https://github.com/mateuszkowalczyk/ancs-bridge/blob/c4544e07060245f939f0a2fc0dbe18de10be2ba4/README.md#integration)
+See the daemon's [CLI and cleanup documentation](https://github.com/mateuszkowalczyk/ancs-bridge/blob/7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab/README.md#integration)
 and the [package guide](docs/daemon-package.md) for package removal details.

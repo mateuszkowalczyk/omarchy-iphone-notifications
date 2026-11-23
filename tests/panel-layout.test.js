@@ -163,7 +163,6 @@ test("install keyboard indices reach copy/open, check again, and Cancel with lau
     root: {
       setupStep: "install", setupActionIndex: 0, setupActionCount: 3,
       bridgeService: {
-        waitForInstallation: () => actions.push(["wait"]),
         checkSetupDependency: () => actions.push(["check"])
       },
       cancelSetup: () => actions.push(["cancel"])
@@ -182,7 +181,7 @@ test("install keyboard indices reach copy/open, check again, and Cancel with lau
   context.root.activateSetupAction()
   assert.equal(JSON.stringify(actions), JSON.stringify([
     ["launch-intercepted", ["wl-copy", "inert instructions"]],
-    ["launch-intercepted", ["inert-terminal"]], ["wait"],
+    ["launch-intercepted", ["inert-terminal"]], ["check"],
     ["check"], ["cancel"]
   ]))
   assert.equal(context.root.setupActionIndex, 2)
