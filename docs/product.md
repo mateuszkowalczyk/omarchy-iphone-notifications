@@ -116,7 +116,8 @@ Malformed JSONL, unexpected exit, rejection, timeout, and check failures produce
 short actionable messages with Retry/Cancel, never raw diagnostics. Cancel waits
 for setup process cleanup before another setup or production start. Duplicate or
 conflicting operations cannot run concurrently. Delayed service handoff is
-reconciled before declaring a startup failure.
+reconciled before declaring a startup failure. Retry checks daemon compatibility
+and retries service startup without repeating successful pairing.
 
 ## Reconnection and Bluetooth policy
 

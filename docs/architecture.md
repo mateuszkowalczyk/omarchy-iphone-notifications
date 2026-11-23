@@ -135,7 +135,8 @@ the production unit before setup, even when cached active state says inactive:
 an enabled unit may be restarting. Setup starts only after that stop succeeds.
 Successful setup plus explicit permission confirmation gates enable/start.
 The UI's immediate completion screen is separate from service startup and ANCS
-readiness; reconcile a delayed handoff before reporting failure. Cancellation
+readiness; reconcile a delayed handoff before reporting failure. Retry checks
+compatibility again and repeats only enable/start, not setup. Cancellation
 sends the explicit cancel command, stops setup processes, and waits for exit/
 cleanup before freeing the workflow for another operation.
 
@@ -146,6 +147,8 @@ timeout gives fixed Retry/Back guidance. Teardown progress lives in the shared
 service and survives panel close/reopen; running teardown is not cancellable
 from the panel. Never delete daemon configuration, bonds, service state, or
 WirePlumber/audio rules directly. Linux cleanup cannot remove the iPhone bond.
+A refresh child that cannot start produces an invalid status or unknown unit
+state. Neither authorizes pairing nor verifies cleanup.
 
 ## Persistence, Bluetooth, and audio
 

@@ -178,8 +178,8 @@ test("handles missing dependency and service handoff races without false setup s
 
   assert.match(serviceSource, /function beginSetup\(\)[\s\S]+root\.startSetupChecks\(\)/)
   assert.match(serviceSource, /property bool setupHandoffCheckPending: false/)
-  assert.match(serviceSource, /if \(exitCode !== 0\) root\.setupHandoffCheckPending = true\n      root\.setupHandoffCheckAttempts = 0\n      root\.refresh\(\)/)
-  assert.match(serviceSource, /function reconcileSetupHandoff\(\)[\s\S]+if \(root\.serviceActive\)[\s\S]+setupHandoffTimer\.restart\(\)/)
+  assert.match(serviceSource, /if \(exitCode !== 0\) root\.setupHandoffCheckPending = true\n    root\.setupHandoffCheckAttempts = 0\n    root\.refresh\(\)/)
+  assert.match(serviceSource, /function reconcileSetupHandoff\(\)[\s\S]+root\.serviceEnabledState === "enabled"[\s\S]+setupHandoffTimer\.restart\(\)/)
   assert.match(serviceSource, /function startSetupChecks\(\) \{\n    root\.setupStep = root\.apiCompatible \? "checking" : "install"/)
   assert.match(serviceSource, /root\.setupHandoffCheckAttempts >= root\.setupHandoffMaxChecks[\s\S]+root\.setupErrorCode = "service-start-failed"/)
   assert.doesNotMatch(serviceSource, /if \(exitCode === 0\) \{\n        root\.refresh\(\)\n      \} else \{\n        root\.setupErrorCode = "service-start-failed"/)
