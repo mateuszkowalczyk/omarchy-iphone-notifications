@@ -1,4 +1,4 @@
-# Disposable Arch package validation — 2026-11-23
+# Disposable Arch package diagnostic for 0.2.0-1 — 2026-11-23
 
 ## Exact candidate
 
@@ -88,11 +88,9 @@ repository.
 
 ## Release decision
 
-The documented ordinary rolling-Arch build remains blocked. Prefer a reviewed
-upstream compatibility fix, explicit approval of the resulting exact recipe
-and source pins, and a fresh rolling-Arch build/install validation. Making an
-isolated dated build environment the supported workflow is a separate product
-decision; this diagnostic does not authorize that change.
+The documented rolling-Arch build was blocked for `0.2.0-1`. The human chose
+to retain rolling Arch and approved new exact pins. See the separate
+[validation record for 0.2.0-2](local-package-0.2.0-2.md).
 
 The ordinary interactive privilege prompt, physical-iPhone pairing and
 existing-bond upgrade, and the security/privacy and marketplace gates were

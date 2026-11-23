@@ -16,8 +16,8 @@ generic `Device1.Connect()`.
 Initial integration target: Omarchy 4, Quickshell 0.3, BlueZ 5.87, tested Intel
 controller, and a physical iPhone. The dashboard and setup require exactly
 `ancs-bridge` 0.2.0 and
-[machine API 1](https://github.com/mateuszkowalczyk/ancs-bridge/blob/7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab/docs/prd/02-machine-api.md).
-The [daemon README](https://github.com/mateuszkowalczyk/ancs-bridge/blob/7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab/README.md)
+[machine API 1](https://github.com/mateuszkowalczyk/ancs-bridge/blob/e19e2869441646d72f3a4090270e98e4cf368fc6/docs/prd/02-machine-api.md).
+The [daemon README](https://github.com/mateuszkowalczyk/ancs-bridge/blob/e19e2869441646d72f3a4090270e98e4cf368fc6/README.md)
 is the CLI reference. Do not copy the daemon JSON schemas into this repository.
 Fixtures are reviewed examples, not a competing contract.
 
@@ -118,9 +118,9 @@ literal arguments. For installation, the wizard presents a copyable command
 sequence for the user to review and run in a visible terminal; the plugin does
 not execute the PKGBUILD, supervise the build, acquire privileges, or parse the
 package-manager session. The reviewed public recipe at
-`2c61b5ef421366892e10046411dc34af18fd182c` builds pacman package `0.2.0-1`
-from exact source `7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab`, including the
-fresh-pairing fix. The source-only plugin does not contain the daemon binary
+`2eb58959d155f14677d49a656f5665a7ac3cebd0` builds pacman package `0.2.0-2`
+from exact source `e19e2869441646d72f3a4090270e98e4cf368fc6`, including the
+rolling-Arch build fix. The source-only plugin does not contain the daemon binary
 and does not depend on AUR or a prebuilt repository.
 
 Setup uses the dashboard's read-only version/status refresh. Missing or
@@ -275,10 +275,9 @@ broken ANCS/AirPods audio policy, content leakage, permanently dead restart/resu
 states, incompatible-API mutation, competing setup/production processes or
 unresolved cancel cleanup, or missing plugin-deletion warnings. Previously
 completed feature QA is not evidence that this full matrix or marketplace
-submission passed. [#13's disposable Arch validation](validation/local-package-0.2.0.md)
-recorded a rolling-Arch build failure for the reviewed package. Resolve it before
-the final release checks. Pin submission to an exact reviewed plugin commit
-and declared daemon version/API.
+submission passed. [#13's disposable rolling Arch validation](validation/local-package-0.2.0-2.md)
+covers the reviewed package, not those release gates. Pin submission to an
+exact reviewed plugin commit and declared daemon version/API.
 
 ## Development workflow
 

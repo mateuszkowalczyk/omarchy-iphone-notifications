@@ -10,7 +10,7 @@ const fixture = (name) => fs.readFileSync(path.join(__dirname, "fixtures", name)
 
 test("requires exactly daemon 0.2.0 and numeric machine API 1", () => {
   assert.deepEqual(Contract.parseVersion(fixture("version.json")), { apiVersion: 1, version: "0.2.0" })
-  for (const version of ["0.1.0", "0.2.1", "0.3.0", "0.2.0-rc.1", "0.2.0+local", "0.2.0-1", 0.2])
+  for (const version of ["0.1.0", "0.2.1", "0.3.0", "0.2.0-rc.1", "0.2.0+local", "0.2.0-1", "0.2.0-2", 0.2])
     assert.throws(() => Contract.parseVersion(JSON.stringify({ apiVersion: 1, version })))
   for (const apiVersion of [0, 2, "1", null])
     assert.throws(() => Contract.parseVersion(JSON.stringify({ apiVersion, version: "0.2.0" })))

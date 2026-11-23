@@ -50,8 +50,15 @@ On 2026-11-23 the human approved the
 [exact 0.2.0 recipe and source](https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/13#issuecomment-7098677492).
 Recipe commit `2c61b5ef421366892e10046411dc34af18fd182c` produces Arch package
 `0.2.0-1` from source `7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab` (machine API
-1). The widget requires that version/API. See [#13's disposable package
-validation record](../validation/local-package-0.2.0.md).
+1). The widget requires that version/API. The recipe failed on rolling Arch;
+see [#13's diagnostic record](../validation/local-package-0.2.0.md).
+
+The human then [approved retaining rolling Arch and replacing both exact
+pins](https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/13#issuecomment-7104225809).
+Recipe `2eb58959d155f14677d49a656f5665a7ac3cebd0` builds package `0.2.0-2`
+from source `e19e2869441646d72f3a4090270e98e4cf368fc6`. The installation workflow
+and daemon `0.2.0` / API `1` requirement are unchanged. See [rolling Arch
+validation for the replacement](../validation/local-package-0.2.0-2.md).
 
 ## Consequences
 

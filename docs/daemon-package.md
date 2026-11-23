@@ -1,8 +1,9 @@
 # Local daemon package
 
 Required daemon: `ancs-bridge` **0.2.0**, machine API **1**. The reviewed Arch
-package is **0.2.0-1**, with daemon source commit
-`7cfbe8ba8a0efe7ce7f11c59ec5768299beff9ab` (including the fresh-pairing fix).
+package is **0.2.0-2**, with daemon source commit
+`e19e2869441646d72f3a4090270e98e4cf368fc6`. This package revision fixes the
+`0.2.0-1` build failure on rolling Arch without changing the daemon version or API.
 This recipe builds from source; it is not an AUR dependency or
 a prebuilt binary repository. The canonical recipe lives in the public
 [`ancs-bridge` repository](https://github.com/mateuszkowalczyk/ancs-bridge);
@@ -16,17 +17,12 @@ time/disk space are required. `--syncdeps --install` asks pacman to install
 missing dependencies and the resulting package, with an explicit privilege
 prompt in your terminal.
 
-**Rolling Arch build is blocked:** the reviewed recipe failed with Rust 1.100.0
-in its locked `bluer 0.17.3` dependency. See the
-[validation record](validation/local-package-0.2.0.md).
-Do not downgrade the host toolchain for this package.
-
 Run each step separately and stop on any error. Choose a fresh directory:
 
 ```sh
 git clone --no-checkout https://github.com/mateuszkowalczyk/ancs-bridge.git ancs-bridge-build
 cd ancs-bridge-build
-git checkout --detach 2c61b5ef421366892e10046411dc34af18fd182c
+git checkout --detach 2eb58959d155f14677d49a656f5665a7ac3cebd0
 less PKGBUILD
 ```
 
@@ -38,8 +34,8 @@ makepkg --syncdeps --install
 ```
 
 Do not blindly paste an entire script: PKGBUILDs are executable shell code.
-The exact [recipe commit](https://github.com/mateuszkowalczyk/ancs-bridge/blob/2c61b5ef421366892e10046411dc34af18fd182c/PKGBUILD)
-is `2c61b5ef421366892e10046411dc34af18fd182c`, distinct from the daemon source
+The exact [recipe commit](https://github.com/mateuszkowalczyk/ancs-bridge/blob/2eb58959d155f14677d49a656f5665a7ac3cebd0/PKGBUILD)
+is `2eb58959d155f14677d49a656f5665a7ac3cebd0`, distinct from the daemon source
 commit. Both pins are immutable inputs; neither follows a moving branch.
 The public clone needs no plugin-repository credentials. The daemon source
 itself is pinned to the full commit above.
@@ -69,16 +65,17 @@ or migrate the saved configuration just to upgrade.
 
 ## Verification and removal
 
-You can verify ownership and API without pairing:
+You can verify the package revision, ownership, and daemon API without pairing:
 
 ```sh
+pacman -Q ancs-bridge
 pacman -Qo /usr/bin/ancs-bridge /usr/lib/systemd/user/ancs-bridge.service
 ancs-bridge version
 ```
 
 Use the plugin's confirmed integration cleanup before later package removal;
 see the [root README](../README.md). The plugin cannot verify success of package-manager prompts.
-See the [disposable Arch validation record](validation/local-package-0.2.0.md)
-for this exact recipe. The [previous package validation](validation/local-package.md)
-and [removal validation](validation/package-removal.md) concern the earlier
-0.1.0-2 package.
+See the [rolling Arch validation record](validation/local-package-0.2.0-2.md)
+for this exact recipe and the [0.2.0-1 diagnostic](validation/local-package-0.2.0.md)
+for the superseded recipe. The [initial package validation](validation/local-package.md)
+and [removal validation](validation/package-removal.md) concern `0.1.0-2`.
