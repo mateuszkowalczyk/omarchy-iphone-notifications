@@ -8,6 +8,8 @@ const vm = require("node:vm")
 
 const panel = fs.readFileSync(path.join(__dirname, "../Panel.qml"), "utf8")
 const qsAvailable = spawnSync("qs", ["--version"], { encoding: "utf8" }).status === 0
+const omarchyShell = path.resolve(process.env.OMARCHY_PATH || "/usr/share/omarchy", "shell")
+const nativePanelAvailable = qsAvailable && fs.existsSync(path.join(omarchyShell, "Ui/KeyboardPanel.qml"))
 
 // These inert controls use the native Button implicit-width rule: text width,
 // horizontal padding, and the reserved hover-border width. QtQuick itself
@@ -105,6 +107,176 @@ ShellRoot {
   }
 }`
 }
+
+// Keep the real plugin panel and its controls; only adapt the layer-shell
+// window to a Qt Quick window so this test never needs a running compositor.
+const offscreenPanelWindow = `import QtQuick
+import qs.Commons as Commons
+
+Window {
+  id: root
+  property Item anchorItem
+  property var owner
+  property var bar
+  property bool open
+  property Item focusTarget
+  property int padding: Commons.Style.spacing.popupPadding
+  property int contentWidth
+  property int contentHeight
+  default property alias contents: holder.children
+  function fittedContentWidth(width) { return width }
+  function fittedContentHeight(height) { return height + 2 * padding }
+  visible: open
+  width: contentWidth
+  height: contentHeight
+  color: Commons.Color.popups.background
+  Item { id: holder; parent: root.contentItem; anchors.fill: parent; anchors.margins: root.padding }
+}`
+
+function phoneNameHarness(status) {
+  return `import QtQuick
+import Quickshell
+import qs.Commons as Commons
+import "plugin" as Plugin
+import "plugin/lib/Contract.js" as Contract
+
+ShellRoot {
+  id: root
+  property var manifest: ({ id: "mateuszkowalczyk.iphone-notifications" })
+  readonly property string phone: "<b>Demo</b> &amp;"
+  property bool ready: true
+
+  QtObject {
+    id: service
+    property string uiState: root.ready ? "ready" : "waiting"
+    property string serviceState: "active"
+    property bool daemonAvailable: true
+    property bool apiCompatible: true
+    property bool serviceToggleAvailable: true
+    property bool serviceToggleChecked: true
+    property bool serviceChanging: false
+    property bool removalAvailable: !root.ready
+    property string setupTitle: ""
+    property string setupMessage: ""
+    property string setupPasskey: ""
+    property string pairingResetTitle: ""
+    property string pairingResetMessage: ""
+    property string removalTitle: ""
+    property string removalMessage: ""
+    property var status: Contract.parseStatus(JSON.stringify(Object.assign(${JSON.stringify(status)}, {
+      state: uiState === "ready" ? "ready" : "waiting-for-phone",
+      deviceName: root.phone,
+      connected: root.ready, servicesResolved: root.ready, ancsAvailable: root.ready, subscribed: root.ready
+    })))
+    function refresh() {}
+  }
+
+  Window {
+    width: 800
+    height: 100
+    visible: true
+    Plugin.Panel {
+      id: widget
+      x: 200
+      width: implicitWidth
+      height: implicitHeight
+      manageIpc: false
+      bar: QtObject {
+        property string position: "top"
+        property int barSize: 32
+        property bool vertical: false
+        property bool foregroundAnimationEnabled: false
+        property string fontFamily: Commons.Style.font.family
+        property color foreground: Commons.Color.foreground
+        property color barForeground: foreground
+        property color urgent: Commons.Color.urgent
+        property QtObject shell: QtObject {
+          function serviceFor(id) { return id === root.manifest.id ? service : null }
+        }
+      }
+    }
+
+    Text {
+      id: literal
+      visible: false
+      text: root.phone
+      textFormat: Text.PlainText
+      font.family: Commons.Style.font.family
+      font.pixelSize: Commons.Style.font.bodySmall
+    }
+  }
+
+  function findText(item, text) {
+    if (item.visible && item.text === text) return item
+    for (const child of item.children) {
+      const found = findText(child, text)
+      if (found) return found
+    }
+    return null
+  }
+
+  function measure(label) {
+    const holder = widget.data.find(child => child.focusTarget).focusTarget.parent
+    const rowLabel = findText(holder, label)
+    const name = rowLabel && findText(rowLabel.parent, root.phone)
+    console.log("PHONE_NAME " + JSON.stringify({
+      label, width: name ? name.contentWidth : null, expectedWidth: literal.contentWidth,
+      truncated: name ? name.truncated : null
+    }))
+  }
+
+  Component.onCompleted: Qt.callLater(function() {
+    widget.open()
+    Qt.callLater(function() {
+      measure("Connected Device")
+      root.ready = false
+      Qt.callLater(function() {
+        measure("Configured Device")
+        Qt.quit()
+      })
+    })
+  })
+}`
+}
+
+test("the dashboard lays out the phone name literally in both device states", {
+  skip: !nativePanelAvailable && "requires Quickshell and Omarchy shell controls"
+}, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "panel-phone-name-"))
+  try {
+    const runtime = path.join(dir, "runtime")
+    const ui = path.join(dir, "Ui")
+    fs.mkdirSync(runtime, { mode: 0o700 })
+    fs.mkdirSync(ui)
+    fs.symlinkSync(path.join(__dirname, ".."), path.join(dir, "plugin"), "dir")
+    fs.symlinkSync(path.join(omarchyShell, "Commons"), path.join(dir, "Commons"), "dir")
+    for (const name of fs.readdirSync(path.join(omarchyShell, "Ui"))) {
+      if (name !== "KeyboardPanel.qml")
+        fs.symlinkSync(path.join(omarchyShell, "Ui", name), path.join(ui, name))
+    }
+    fs.writeFileSync(path.join(ui, "KeyboardPanel.qml"), offscreenPanelWindow)
+    const status = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/status-ready-live.json"), "utf8"))
+    const shell = path.join(dir, "shell.qml")
+    fs.writeFileSync(shell, phoneNameHarness(status))
+    const env = {
+      HOME: dir, PATH: dir, XDG_RUNTIME_DIR: runtime, XDG_CACHE_HOME: path.join(dir, "cache"),
+      QT_QPA_PLATFORM: "offscreen", QT_QUICK_BACKEND: "software"
+    }
+    const qs = spawnSync("sh", ["-c", "command -v qs"], { encoding: "utf8" }).stdout.trim()
+    const run = spawnSync(qs, ["--no-color", "-p", shell], { timeout: 8000, encoding: "utf8", env })
+    const output = run.stdout + run.stderr
+    assert.equal(run.status, 0, output)
+    const results = [...output.matchAll(/PHONE_NAME (\{[^\n]+\})/g)].map(([, json]) => JSON.parse(json))
+    assert.deepEqual(results.map(result => result.label), ["Connected Device", "Configured Device"], output)
+    for (const { label, width, expectedWidth, truncated } of results) {
+      assert.ok(expectedWidth > 0, `${label}: no Qt text layout`)
+      assert.equal(width, expectedWidth, `${label}: the phone name did not lay out as literal text`)
+      assert.equal(truncated, false, `${label}: the synthetic phone name should fit`)
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 function functionSource(name) {
   const start = panel.indexOf(`  function ${name}(`)
