@@ -75,9 +75,9 @@ Remove the plugin separately with:
 omarchy plugin remove mateuszkowalczyk.iphone-notifications
 ```
 
-Deleting the plugin directory directly cannot clean up the daemon and may leave
-its service, pairing, configuration, or audio rule behind. If that happens, run
-the daemon's public cleanup command as your user:
+Deleting the plugin directory directly does not uninstall the daemon package or
+clean up its service, pairing, configuration, or audio rule. To clean up the
+integration, run the daemon's public cleanup command as your user:
 
 ```sh
 ancs-bridge teardown --forget-device
