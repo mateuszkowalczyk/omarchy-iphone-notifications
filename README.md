@@ -52,9 +52,11 @@ If the panel stays at “waiting for iPhone,” turn Bluetooth off and back on i
 iPhone **Settings → Bluetooth**, then wait for it to reconnect. Do not routinely
 forget or re-pair the phone to fix a temporary disconnect.
 
-Bluetooth stays powered while the plugin is enabled. Daemon setup applies an
-exact-iPhone audio suppression/output-only policy and may restart WirePlumber;
-AirPods and other Bluetooth devices should remain unaffected. The plugin keeps
+Bluetooth stays powered while the plugin is enabled. For your user account,
+setup hides the paired iPhone from Omarchy’s Bluetooth audio devices and stops
+any phone from using Omarchy as a Bluetooth speaker or headset. Playback and
+microphone support for Bluetooth headsets like AirPods remain available, though
+restarting WirePlumber during setup may briefly interrupt audio. The plugin keeps
 operational metadata only—not notification titles, text, apps, or payloads—and
 has no analytics or telemetry.
 
@@ -76,7 +78,7 @@ omarchy plugin remove mateuszkowalczyk.iphone-notifications
 ```
 
 Deleting the plugin directory directly does not uninstall the daemon package or
-clean up its service, pairing, configuration, or audio rule. To clean up the
+clean up its service, pairing, configuration, or audio rules. To clean up the
 integration, run the daemon's public cleanup command as your user:
 
 ```sh

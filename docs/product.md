@@ -196,10 +196,12 @@ cleanup instructions and this warning.
 
 ## Audio, privacy, and interaction rules
 
-- Daemon setup automatically applies its mandatory exact-address iPhone audio
-  suppression/output-only Bluetooth policy and may restart WirePlumber. There
-  is no setup-time opt-out. Disclose those effects; the plugin never writes the
-  audio rule. AirPods and all other Bluetooth devices must remain unaffected.
+- Daemon setup always hides the configured iPhone from Omarchy’s Bluetooth audio
+  devices and stops phones from using Omarchy as a Bluetooth speaker or headset
+  for the logged-in user. Playback and microphone support for headsets like
+  AirPods remain available, but a WirePlumber restart may briefly interrupt
+  audio. Disclose both changes before pairing; there is no setup-time opt-out,
+  and the plugin never writes the audio rules.
 - Retain/render operational metadata only (states, phone identity, timestamps,
   stable reason/error codes). Never display, retain, inspect, or log notification
   titles, bodies, app identifiers, or payloads, including in setup/test screens
@@ -223,7 +225,7 @@ acceptance, and submission remain outstanding; see
 
 Release requires reliable guided pairing to ready; next-notification delivery
 after routine reconnect without intervention; correct notification behavior;
-reversible exact-device audio suppression with working AirPods; content-free
+reversible Bluetooth audio changes with working AirPods; content-free
 plugin state/logs/diagnostics; safe API incompatibility and cancellation; and no
 dead integration after component restart, suspend, or range loss.
 
