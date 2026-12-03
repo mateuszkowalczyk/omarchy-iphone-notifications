@@ -69,8 +69,12 @@ function reportVersion(c, output = fixture("version.json")) {
 }
 
 function reportData(c, activeExit, status = ready, enabled = "enabled") {
-  c.root.handleStatusLine(JSON.stringify(status))
-  c.root.finishStatusCheck(0)
+  reportDataOutput(c, activeExit, JSON.stringify(status), 0, enabled)
+}
+
+function reportDataOutput(c, activeExit, output, statusExit = 0, enabled = "enabled") {
+  c.root.handleStatusLine(output)
+  c.root.finishStatusCheck(statusExit)
   c.root.finishServiceActiveCheck(activeExit)
   c.root.finishServiceEnabledCheck(enabled)
 }
@@ -393,6 +397,61 @@ test("stopped partial teardown permits Retry only for the originally authorized 
     check(unconfigured)
     assert.equal(c.root[step], reset ? "idle" : "complete")
     assert.equal(c.launches.length, reset ? 0 : 1)
+  }
+})
+
+test("the dashboard toggle recovers from missing or malformed status to a valid stopped daemon", () => {
+  const c = controller()
+  c.root.refresh = c.refresh
+  for (const output of ["", "{"]) {
+    c.root.refresh()
+    reportVersion(c)
+    reportDataOutput(c, 3, output)
+    assert.equal(c.root.serviceToggleAvailable, false)
+    assert.equal(c.root.toggleService(), false)
+    assert.equal(c.serviceControlProcess.running, false)
+  }
+
+  c.root.refresh()
+  reportVersion(c)
+  reportDataOutput(c, 3, fixture("status-not-running.json"))
+  assert.equal(Dashboard.compactModel(c.root).status, "STOPPED")
+  assert.equal(c.root.serviceToggleAvailable, true)
+})
+
+test("a failed post-click status check cancels start and stop even after an earlier valid refresh", () => {
+  for (const activeExit of [0, 3]) {
+    const c = controller()
+    c.root.refresh = c.refresh
+    const validOutput = fixture(activeExit === 0 ? "status-ready-live.json" : "status-not-running.json")
+    const refresh = (output, statusExit) => {
+      reportVersion(c)
+      reportDataOutput(c, activeExit, output, statusExit)
+    }
+
+    c.root.refresh()
+    refresh(validOutput)
+    for (const [output, statusExit] of [["", 0], ["{", 0], [validOutput, 1]]) {
+      c.root.refresh()
+      reportVersion(c)
+      assert.equal(c.root.toggleService(), true)
+      reportDataOutput(c, activeExit, validOutput)
+      assert.equal(c.serviceControlProcess.running, false)
+      c.deferred.shift()()
+      refresh(output, statusExit)
+      assert.equal(c.serviceControlProcess.running, false)
+      assert.equal(c.root.serviceToggleAvailable, false)
+      assert.equal(c.root.serviceChanging, false)
+
+      c.root.refresh()
+      refresh(validOutput)
+      assert.equal(c.serviceControlProcess.running, false, "recovery must not replay the cancelled click")
+    }
+
+    assert.equal(c.root.toggleService(), true)
+    refresh(validOutput)
+    assert.equal(c.serviceControlProcess.running, true)
+    assert.equal(c.root.serviceControlAction, activeExit === 0 ? "stop" : "start")
   }
 })
 

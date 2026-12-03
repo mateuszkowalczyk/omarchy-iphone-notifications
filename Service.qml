@@ -102,7 +102,7 @@ Item {
   property int powerAttempt: 0
   property double lastPowerCommandMs: 0
   readonly property int nextPowerRetryMs: Commands.backoffDelay(root.powerAttempt)
-  readonly property bool serviceToggleAvailable: root.daemonAvailable && root.apiCompatible
+  readonly property bool serviceToggleAvailable: root.daemonAvailable && root.apiCompatible && !!root.status
     && (root.serviceState === "active" || root.serviceState === "inactive")
     && !root.setupActive && !root.pairingResetActive && !root.removalActive
   readonly property bool serviceToggleChecked: root.serviceChanging ? root.serviceDesiredActive : root.serviceActive
@@ -486,8 +486,7 @@ Item {
 
   function finishServiceControlCheck() {
     root.serviceControlChecking = false
-    if (!root.apiCompatible || root.serviceState === "unknown"
-      || root.serviceActive === root.serviceDesiredActive) {
+    if (!root.serviceToggleAvailable || root.serviceActive === root.serviceDesiredActive) {
       root.serviceChanging = false
       if (root.apiCompatible && root.serviceState === "unknown")
         root.serviceControlError = "service-check-failed"

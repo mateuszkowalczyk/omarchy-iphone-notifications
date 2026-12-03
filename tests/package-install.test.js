@@ -464,7 +464,7 @@ ShellRoot {
       assert.ok(match, output)
       const serviceObservation = processId === "serviceProcess"
         ? ["SERVICE UNKNOWN", false, false]
-        : [processId === "statusProcess" ? "STOPPED" : "SETUP REQUIRED", true]
+        : processId === "statusProcess" ? ["STOPPED", false] : ["SETUP REQUIRED", true]
       assert.deepEqual(JSON.parse(match[1]),
         [errorCode, false, "error", "removal-verification-failed", serviceObservation])
       assert.equal(fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "", "")

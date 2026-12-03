@@ -63,12 +63,12 @@ The service toggle starts/stops only the current `ancs-bridge.service` user
 process; it does not change whether the unit is enabled. A stopped integration
 retains its package, pairing, configuration, and audio policy, and remains
 recognizable after shell reload. The toggle is unavailable for a
-missing/incompatible daemon, an unknown service state, or a conflicting
-operation. Before changing the service, the widget rechecks compatibility and
-whether the unit is active. A successful command followed by an unavailable
-probe leaves the state unknown until it can be checked; it is not reported as a
-command failure. Starting remains waiting until the service is active and
-daemon status is fresh.
+missing/incompatible daemon, missing or invalid daemon status, an unknown
+service state, or a conflicting operation. Before changing the service, the
+widget rechecks compatibility, daemon status, and whether the unit is active.
+A successful command followed by an unavailable probe leaves the state unknown
+until it can be checked; it is not reported as a command failure. Starting
+remains waiting until the service is active and daemon status is fresh.
 
 For `advertising` and `waiting-for-phone`, waiting guidance is exactly two lines:
 
