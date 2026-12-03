@@ -37,7 +37,7 @@ function controller(launch = () => {}) {
     deferred: [], Qt: { callLater(fn) { context.deferred.push(fn) } },
     launches: [], removalProcess: { running: false }, serviceControlProcess: { running: false },
     pairingResetProcess: { running: false },
-    versionProcess: { running: false }, statusProcess: { running: false },
+    versionProcess: { running: false, startDocument() { this.running = true } }, statusProcess: { running: false },
     serviceProcess: { running: false }, serviceEnabledProcess: { running: false },
     pairingResetTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } },
     removalTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } },
@@ -64,8 +64,7 @@ function controller(launch = () => {}) {
 
 function reportVersion(c, output = fixture("version.json")) {
   c.versionProcess.running = false
-  c.root._versionOutput = output
-  c.root.finishVersionCheck(0)
+  c.root.finishVersionCheck(0, output)
 }
 
 function reportData(c, activeExit, status = ready, enabled = "enabled") {
@@ -245,8 +244,7 @@ test("incompatible or missing post-teardown daemon cannot provide successful ver
     const c = controller()
     teardown(c, true)
     cleaned(c)
-    c.root._versionOutput = output
-    assert.equal(c.root.parseVersionResult(code), false)
+    assert.equal(c.root.parseVersionResult(code, output), false)
     c.root.reconcileRemoval()
     assert.equal(c.root.removalStep, "error")
     assert.equal(c.launches.length, 0)
@@ -515,8 +513,7 @@ test("successful start or stop stays unknown on a failed probe and reconciles on
 
 test("0.2.0 missing bond recovery waits for verified daemon-owned teardown", () => {
   const c = controller()
-  c.root._versionOutput = fixture("version.json")
-  assert.equal(c.root.parseVersionResult(0), true)
+  assert.equal(c.root.parseVersionResult(0, fixture("version.json")), true)
   c.root.status = missingBond()
   assert.equal(c.root.beginPairingReset(), true)
   c.root.finishMutationCheck()

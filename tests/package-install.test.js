@@ -25,7 +25,7 @@ function controller(overrides = {}) {
   context.Qt = { callLater(fn) { context.deferred.push(fn) } }
   for (const name of ["setupDoctorProcess", "setupProcess", "setupStopProcess",
     "setupEnableProcess", "versionProcess", "statusProcess", "serviceProcess", "serviceEnabledProcess"])
-    context[name] = { running: false }
+    context[name] = { running: false, startDocument() { this.running = true } }
   context.setupProcess.write = text => context.writes.push(text)
   context.setupInstallTimer = {
     running: false,
@@ -58,9 +58,8 @@ function controller(overrides = {}) {
 }
 
 function reportVersion(c, output = read("tests/fixtures/version.json"), exitCode = 0) {
-  c.root._versionOutput = output
   c.versionProcess.running = false
-  c.root.finishVersionCheck(exitCode)
+  c.root.finishVersionCheck(exitCode, output)
 }
 
 function reportStatus(c, output, activeExit = 3, enabled = "disabled") {

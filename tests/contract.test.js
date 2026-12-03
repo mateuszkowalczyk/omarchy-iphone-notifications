@@ -57,8 +57,23 @@ test("drops unknown status fields before retaining service state", () => {
   assert.doesNotMatch(JSON.stringify(parsed), /PAYLOAD_CANARY|notificationTitle|notificationBody|payload/)
 })
 
-test("parses complete doctor and setup JSONL fixtures", () => {
-  assert.equal(Contract.parseDoctor(fixture("doctor-pass.json")).checks.length, 7)
+test("doctor validates all checks but returns only the setup verdict", () => {
+  const report = JSON.parse(fixture("doctor-pass.json"))
+  report.diagnostic = "DOCTOR_REPORT_CANARY"
+  report.checks[0].details = { text: "DOCTOR_CHECK_CANARY" }
+  assert.deepEqual(Contract.parseDoctor(JSON.stringify(report)), { ok: true })
+  report.ok = false
+  report.checks[0].status = "fail"
+  report.checks[0].code = "unsupported-version"
+  assert.deepEqual(Contract.parseDoctor(JSON.stringify(report)), { ok: false })
+  assert.throws(() => Contract.parseDoctor(JSON.stringify({
+    ...report, checks: [report.checks[0], ...report.checks.slice(0, -1)]
+  })), /unknown or duplicate doctor check/)
+  report.checks[0].code = "not a stable code"
+  assert.throws(() => Contract.parseDoctor(JSON.stringify(report)), /invalid code shape/)
+})
+
+test("parses setup JSONL fixtures", () => {
   assert.equal(Contract.parseSetupLines(fixture("setup-events.jsonl")).length, 7)
   assert.equal(Contract.parseSetupLines(fixture("setup-errors.jsonl"))[2].recoverable, false)
   assert.throws(() => Contract.parseSetupEvent('{"v":1,"event":"confirmation-request","kind":"pairing","deviceName":"iPhone","address":"AA:BB:CC:DD:EE:FF","passkey":"12345"}'))

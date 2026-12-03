@@ -243,7 +243,7 @@ Item {
       root.beginSetupProcess()
     } else {
       root.setupStep = "checking"
-      setupDoctorProcess.running = true
+      setupDoctorProcess.startDocument()
     }
   }
 
@@ -750,7 +750,6 @@ Item {
     pairingResetTimer.restart()
   }
 
-  property string _versionOutput: ""
   property var _statusCandidate: null
   property int _statusLineCount: 0
   property bool _statusDone: false
@@ -780,8 +779,7 @@ Item {
     root.actionCheckQueued = false
     root.commandError = ""
     root.diagnosticCode = ""
-    root._versionOutput = ""
-    versionProcess.running = true
+    versionProcess.startDocument()
   }
 
   function beginDataRefresh() {
@@ -821,7 +819,7 @@ Item {
     Qt.callLater(root.refresh)
   }
 
-  function parseVersionResult(exitCode) {
+  function parseVersionResult(exitCode, output) {
     if (exitCode !== 0) {
       root.daemonAvailable = false
       root.apiCompatible = false
@@ -832,7 +830,7 @@ Item {
       return false
     }
     try {
-      var version = Contract.parseVersion(root._versionOutput)
+      var version = Contract.parseVersion(output)
       root.daemonAvailable = true
       root.apiCompatible = true
       root.daemonVersion = version.version
@@ -901,8 +899,8 @@ Item {
     root.finishDataRefresh()
   }
 
-  function finishVersionCheck(exitCode) {
-    if (root.parseVersionResult(exitCode)) {
+  function finishVersionCheck(exitCode, output) {
+    if (root.parseVersionResult(exitCode, output)) {
       root.beginDataRefresh()
       return
     }
@@ -940,15 +938,37 @@ Item {
     }
   }
 
-  LaunchCheckedProcess {
+  component DocumentProcess: LaunchCheckedProcess {
+    function startDocument() {
+      stdout = documentCollector.createObject(this)
+      running = true
+    }
+
+    function takeDocument(needed) {
+      var collector = stdout
+      var output = needed ? collector.text : ""
+      // Collector text is read-only. Release the collector before publishing
+      // any result, including failure or cancellation.
+      stdout = null
+      collector.destroy()
+      return output
+    }
+  }
+
+  Component {
+    id: documentCollector
+    StdioCollector { waitForEnd: true }
+  }
+
+  DocumentProcess {
     id: versionProcess
     command: Commands.daemon("version")
-    stdout: StdioCollector { id: versionStdout; waitForEnd: true; onStreamFinished: root._versionOutput = text }
-    stderr: StdioCollector { id: versionStderr; waitForEnd: true }
-    onFailedToStart: root.finishVersionCheck(127)
+    onFailedToStart: {
+      takeDocument(false)
+      root.finishVersionCheck(127, "")
+    }
     onExited: function(exitCode) {
-      root._versionOutput = String(versionStdout.text || root._versionOutput || "")
-      root.finishVersionCheck(exitCode)
+      root.finishVersionCheck(exitCode, takeDocument(exitCode === 0))
     }
   }
 
@@ -956,7 +976,6 @@ Item {
     id: statusProcess
     command: Commands.daemon("status")
     stdout: SplitParser { onRead: function(line) { root.handleStatusLine(line) } }
-    stderr: StdioCollector { id: statusStderr; waitForEnd: true }
     onFailedToStart: root.finishStatusCheck(127)
     onExited: function(exitCode) { root.finishStatusCheck(exitCode) }
   }
@@ -964,7 +983,6 @@ Item {
   LaunchCheckedProcess {
     id: serviceProcess
     command: Commands.systemd("is-active")
-    stderr: StdioCollector { id: serviceStderr; waitForEnd: true }
     onFailedToStart: root.finishServiceActiveCheck(127)
     onExited: function(exitCode, exitStatus) {
       root.finishServiceActiveCheck(exitStatus === 0 ? exitCode : 127)
@@ -975,7 +993,6 @@ Item {
     id: serviceEnabledProcess
     command: Commands.systemd("is-enabled")
     stdout: StdioCollector { id: serviceEnabledStdout; waitForEnd: true }
-    stderr: StdioCollector { waitForEnd: true }
     onFailedToStart: root.finishServiceEnabledCheck("")
     onExited: root.finishServiceEnabledCheck(String(serviceEnabledStdout.text || ""))
   }
@@ -998,7 +1015,6 @@ Item {
   LaunchCheckedProcess {
     id: pairingResetProcess
     command: Commands.daemon("teardown", { forgetDevice: true })
-    stderr: StdioCollector { waitForEnd: true }
     onDidStartChanged: if (didStart) root.pairingResetTeardownAttempted = true
     onFailedToStart: root.handlePairingResetExit(127)
     onExited: function(exitCode, exitStatus) {
@@ -1018,21 +1034,24 @@ Item {
     onExited: function(exitCode, exitStatus) { root.handleRemovalExit(exitCode, exitStatus) }
   }
 
-  Process {
+  DocumentProcess {
     id: setupDoctorProcess
     command: Commands.daemon("doctor")
-    stdout: StdioCollector { id: setupDoctorStdout; waitForEnd: true }
-    stderr: StdioCollector { waitForEnd: true }
-    onExited: function(exitCode) {
+    onFailedToStart: {
+      takeDocument(false)
       if (root.setupCancelRequested) root.finishCanceledSetupIfReady()
-      else root.handleDoctor(exitCode, String(setupDoctorStdout.text || ""))
+      else root.handleDoctor(127, "")
+    }
+    onExited: function(exitCode) {
+      var output = takeDocument(!root.setupCancelRequested && exitCode === 0)
+      if (root.setupCancelRequested) root.finishCanceledSetupIfReady()
+      else root.handleDoctor(exitCode, output)
     }
   }
 
   LaunchCheckedProcess {
     id: setupStopProcess
     command: Commands.systemd("stop")
-    stderr: StdioCollector { waitForEnd: true }
     onFailedToStart: root.finishSetupStop(127)
     onExited: function(exitCode, exitStatus) {
       root.finishSetupStop(exitStatus === 0 ? exitCode : 127)
@@ -1044,14 +1063,12 @@ Item {
     command: Commands.daemon("setup")
     stdinEnabled: true
     stdout: SplitParser { onRead: function(line) { root.handleSetupLine(line) } }
-    stderr: StdioCollector { waitForEnd: true }
     onExited: function(exitCode) { root.finishSetupProcess(exitCode) }
   }
 
   LaunchCheckedProcess {
     id: setupEnableProcess
     command: Commands.systemdEnableNow()
-    stderr: StdioCollector { waitForEnd: true }
     onFailedToStart: root.finishSetupEnable(127)
     onExited: function(exitCode) { root.finishSetupEnable(exitCode) }
   }
