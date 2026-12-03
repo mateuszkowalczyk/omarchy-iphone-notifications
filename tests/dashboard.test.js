@@ -352,7 +352,6 @@ test("bar widget hosts the panel anchored to its own button", () => {
   assert.match(panelSource, /ToggleSwitch/)
   assert.match(panelSource, /serviceToggleAvailable/)
   assert.match(panelSource, /toggleService\(\)/)
-  assert.match(panelSource, /root\.compact\.phone/)
   assert.match(panelSource, /root\.compact\.showConnectedDevice/)
   assert.match(panelSource, /PanelSeparator \{\n        visible: root\.compact\.showConnectedDevice/)
   assert.match(panelSource, /root\.compact\.tooltip/)

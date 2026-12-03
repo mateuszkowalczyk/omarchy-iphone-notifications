@@ -455,6 +455,7 @@ Panel {
           width: Math.max(0, parent.width - deviceLabel.width - Style.space(12)
             - (removalButton.visible ? removalButton.width + Style.space(8) : 0))
           text: root.compact.phone
+          textFormat: Text.PlainText
           color: root.contentForeground
           font.family: Style.font.family
           font.pixelSize: Style.font.bodySmall
