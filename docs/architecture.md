@@ -145,10 +145,11 @@ sends the explicit cancel command, stops setup processes, and waits for exit/
 cleanup before freeing the workflow for another operation.
 
 Service toggle, integration removal, and missing-bond reset require a read-only
-refresh started after the user action. Check compatibility and the relevant
-unit state or selected phone identity before making changes. A failed active
-probe after successful start/stop keeps the outcome unknown until a definitive
-probe can reconcile it.
+refresh started after the user action. Check compatibility, validated daemon
+status, and the relevant unit state or selected phone identity before making
+changes. A valid configuration-backed stopped status can authorize a start.
+A failed active probe after successful start/stop keeps the outcome unknown
+until a definitive probe can reconcile it.
 
 Reset and removal share the public teardown boundary but retain separate UI
 state. A zero exit alone is not success: reconcile validated `unconfigured`
