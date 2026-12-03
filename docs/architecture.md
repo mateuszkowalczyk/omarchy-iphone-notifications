@@ -9,7 +9,7 @@ version: `0.1.0`; MIT license metadata.
 The plugin owns UI, validated operational state, process coordination, and
 Omarchy Bluetooth-power policy. The installed daemon owns GATT/ANCS, HID and
 ANCS-soliciting advertisements, temporary pairing agent, trust/configuration,
-notification delivery, exact-device audio suppression, and lifecycle cleanup.
+notification delivery, both Bluetooth audio rules, and lifecycle cleanup.
 Quickshell Bluetooth is used for adapter/device observation, not GATT/ANCS or
 generic `Device1.Connect()`.
 
@@ -172,9 +172,12 @@ state. Neither authorizes pairing nor verifies cleanup.
   the model from daemon, Bluetooth, and systemd state. Panel persistence means
   close/reopen within the running service, not durable unfinished wizard state.
 - The daemon owns configuration, pairing, user-service lifecycle, status file,
-  and exact-address WirePlumber policy. Setup applies the output-only phone-audio
-  role automatically and may restart WirePlumber; teardown restores it. The
-  plugin only discloses/delegates this policy and must not affect AirPods.
+  and both WirePlumber rules. Setup disables the configured iPhone’s audio
+  endpoint with an exact-address rule. A separate per-user output-only policy
+  stops the desktop from advertising itself as a Bluetooth audio destination
+  to any phone while retaining headset playback and microphone support. Setup
+  may restart WirePlumber; teardown removes both rules. The plugin discloses
+  the changes but never writes the rules.
 - Bluetooth-power requests are debounced and backed off through the fixed
   1/2/5/10/30-second schedule, with one power process at a time. Persistent
   rfkill recovery belongs to Omarchy. Polling/install/cleanup transitions must
@@ -258,10 +261,12 @@ cover:
   desktop intervention or repeated iPhone Settings visits.
 - No content in journal, status, plugin state, setup UI, or diagnostics; search
   using injected canaries, including unknown additive fields.
-- Configured iPhone absent as a PipeWire audio device while ANCS stays ready;
-  AirPods playback/microphone working before, during, and after setup/reconnect.
+- Configured iPhone absent as a PipeWire audio device, Omarchy not offered as a
+  Bluetooth audio destination to phones, and ANCS stays ready. Check AirPods
+  playback and microphone before, during, and after setup and reconnect; a
+  WirePlumber restart may briefly interrupt audio.
 - Both removal options forgetting the Linux bond, service stopped/disabled,
-  audio rule removed, WirePlumber healthy, correct iPhone-side guidance, and
+  both audio rules removed, WirePlumber healthy, correct iPhone-side guidance, and
   separate visible package removal.
 
 Before release, run the current
