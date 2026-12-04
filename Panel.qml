@@ -777,7 +777,7 @@ Panel {
         wrapMode: Text.WordWrap
       }
 
-      Item { width: parent.width; implicitHeight: Style.space(4) }
+      Item { visible: !root.removalPackageReady; width: parent.width; implicitHeight: Style.space(4) }
 
       Text {
         visible: root.removalPackageReady
@@ -789,6 +789,8 @@ Panel {
         font.pixelSize: Style.font.body
         wrapMode: Text.WrapAnywhere
       }
+
+      Item { visible: root.removalPackageReady; width: parent.width; implicitHeight: Style.space(4) }
 
       Row {
         id: removalActions
