@@ -515,6 +515,26 @@ Panel {
       }
 
       Text {
+        visible: root.setupStep === "install"
+        width: parent.width
+        text: "makepkg --syncdeps --install"
+        color: root.contentForeground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.Wrap
+      }
+
+      Text {
+        visible: root.setupStep === "install" && root.compact.status === "UPGRADE REQUIRED"
+        width: parent.width
+        text: "No need to re-pair. If the service was running, restart it after upgrading:\nsystemctl --user restart ancs-bridge.service"
+        color: root.secondaryForeground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.Wrap
+      }
+
+      Text {
         visible: root.setupStep === "pairing"
         width: parent.width
         text: "On your iPhone, open <b>Settings → Bluetooth</b> and choose <b>&quot;omarchy&quot;</b>."

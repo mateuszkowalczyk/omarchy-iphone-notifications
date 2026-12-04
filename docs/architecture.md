@@ -114,8 +114,8 @@ of daemon output, phone names, addresses, or diagnostics is allowed.
 | Optional package removal | Open a plain terminal; offer user-run `sudo pacman -R ancs-bridge` only after verified cleanup |
 
 The slash-separated command names above denote separate fixed invocations, not
-literal arguments. For installation, the wizard presents a copyable command
-sequence for the user to review and run in a visible terminal; the plugin does
+literal arguments. For installation, the wizard copies a review-only command
+and shows a separate build/install command for the user to run. The plugin does
 not execute the PKGBUILD, supervise the build, acquire privileges, or parse the
 package-manager session. The reviewed public recipe at
 `2eb58959d155f14677d49a656f5665a7ac3cebd0` builds pacman package `0.2.0-2`

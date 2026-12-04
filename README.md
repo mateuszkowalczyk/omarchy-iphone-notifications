@@ -16,8 +16,10 @@ with the plugin URL supplied by its maintainer.
 
 Then open **iPhone notifications** from its bar icon and choose **Start setup**.
 The plugin requires exactly `ancs-bridge` **0.2.0** with machine API **1**.
-If the daemon is missing or incompatible, follow the wizard's visible-terminal
-instructions to review and build the [pinned PKGBUILD](https://github.com/mateuszkowalczyk/ancs-bridge/blob/2eb58959d155f14677d49a656f5665a7ac3cebd0/PKGBUILD).
+If the daemon is missing or incompatible, use **Copy & open terminal** and run
+the copied command to review the [pinned PKGBUILD](https://github.com/mateuszkowalczyk/ancs-bridge/blob/2eb58959d155f14677d49a656f5665a7ac3cebd0/PKGBUILD).
+Press **q** to leave the review, then run `makepkg --syncdeps --install` only if
+you accept the recipe.
 See the [package guide](docs/daemon-package.md) for the full review and install
 steps. The plugin does not run the recipe or package
 manager. Follow the wizard to pair: open iPhone **Settings → Bluetooth**, select

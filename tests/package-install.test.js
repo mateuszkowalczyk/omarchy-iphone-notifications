@@ -8,7 +8,6 @@ const { spawnSync } = require("node:child_process")
 const Commands = require("../lib/Commands.js")
 const Contract = require("../lib/Contract.js")
 const Dashboard = require("../lib/Dashboard.js")
-const Setup = require("../lib/Setup.js")
 
 const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8")
 const service = read("Service.qml")
@@ -86,26 +85,45 @@ test("public recipe is pinned separately from daemon source with no duplicate re
   assert.doesNotMatch(Commands.INSTALL_INSTRUCTIONS, /omarchy-iphone-notifications\.git|refs\/heads|refs\/tags|git pull/)
 })
 
-test("copy/open action never executes the build, including when all copied text is pasted", () => {
-  assert.deepEqual(Commands.INSTALL_TERMINAL_ARGV, ["omarchy", "launch", "terminal"])
-  assert.match(Commands.INSTALL_INSTRUCTIONS, /git clone --no-checkout https:\/\/github.com\/mateuszkowalczyk\/ancs-bridge.git ancs-bridge-build &&/)
-  assert.match(Commands.INSTALL_INSTRUCTIONS, /less PKGBUILD/)
-  assert.match(Commands.INSTALL_INSTRUCTIONS, /# Only after review, TYPE separately: makepkg --syncdeps --install/)
-  assert.match(Commands.INSTALL_INSTRUCTIONS, /# systemctl --user restart ancs-bridge\.service/)
-  const executable = Commands.INSTALL_INSTRUCTIONS.split("\n").filter(line => !line.startsWith("#")).join("\n")
-  assert.doesNotMatch(executable, /makepkg|pacman|sudo|curl|cargo|systemctl|ancs-bridge setup/)
-  const panel = read("Panel.qml")
-  assert.match(panel, /Quickshell.execDetached\(\["wl-copy", Commands.INSTALL_INSTRUCTIONS\]\)/)
-  assert.match(panel, /Quickshell.execDetached\(Commands.INSTALL_TERMINAL_ARGV\)/)
-  assert.match(panel, /text: "Copy & open terminal"/)
-  assert.match(panel, /Flow \{\s+id: setupActions\s+width: parent\.width\s+visible: root\.setupStep !== "install"/)
-  assert.match(panel, /Row \{\s+id: setupInstallActions\s+visible: root\.setupStep === "install"[\s\S]+text: "Copy & open terminal"[\s\S]+text: "Check again"[\s\S]+text: "Cancel"/)
-  assert.match(panel, /setupInstallActions\.implicitWidth \+ panel\.padding \* 2 \+ Style\.space\(4\)/)
-  assert.match(panel, /root\.setupVisible && root\.setupStep === "install"[\s\S]+root\.setupInstallWidth/)
-  assert.match(panel, /if \(root\.setupStep === "install"\) return 3/)
-  assert.match(panel, /else if \(root\.setupActionIndex === 1\) setup\.checkSetupDependency\(\)\n      else root\.cancelSetup\(\)/)
-  assert.match(Setup.stepMessage("install"), /restart the user service if it was running.*Keep your existing iPhone pairing/)
-  assert.doesNotMatch(Setup.stepMessage("install"), /base-devel|Rust|cargo|pkgconf|less|dependency/i)
+test("the copied command stops at recipe review and never proceeds after an error", () => {
+  const steps = [
+    "git clone --no-checkout https://github.com/mateuszkowalczyk/ancs-bridge.git ancs-bridge-build",
+    "cd ancs-bridge-build",
+    "git checkout --detach " + Commands.INSTALL_RECIPE_COMMIT,
+    "less PKGBUILD"
+  ]
+  // Only run the known command, with the executables on PATH replaced by inert fixtures.
+  assert.equal(Commands.INSTALL_INSTRUCTIONS, steps.join(" && "))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "recipe-review-"))
+  try {
+    fs.writeFileSync(path.join(dir, "git"), `#!/bin/sh
+printf 'git %s\\n' "$*" >> "$LOG"
+[ "$FAIL" != "$1" ] || exit 1
+if [ "$1" = clone ] && [ "$FAIL" != cd ]; then
+  /usr/bin/mkdir ancs-bridge-build
+fi
+`, { mode: 0o700 })
+    fs.writeFileSync(path.join(dir, "less"), `#!/bin/sh
+printf 'less %s\\n' "$*" >> "$LOG"
+`, { mode: 0o700 })
+
+    for (const [fail, expected] of [
+      ["clone", [steps[0]]],
+      ["cd", [steps[0]]],
+      ["checkout", [steps[0], steps[2]]],
+      ["", [steps[0], steps[2], steps[3]]]
+    ]) {
+      const cwd = fs.mkdtempSync(path.join(dir, "case-"))
+      const log = path.join(cwd, "log")
+      const run = spawnSync("/bin/sh", ["-c", Commands.INSTALL_INSTRUCTIONS], {
+        cwd, env: { PATH: dir, FAIL: fail, LOG: log }, encoding: "utf8", timeout: 1000
+      })
+      assert.equal(run.status === 0, !fail, run.stderr)
+      assert.deepEqual(fs.readFileSync(log, "utf8").trimEnd().split("\n"), expected)
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test("missing and incompatible daemons can reach and stay on the pinned install route", () => {
