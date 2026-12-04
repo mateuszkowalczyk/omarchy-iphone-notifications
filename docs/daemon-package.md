@@ -17,7 +17,9 @@ time/disk space are required. `--syncdeps --install` asks pacman to install
 missing dependencies and the resulting package, with an explicit privilege
 prompt in your terminal.
 
-Run each step separately and stop on any error. Choose a fresh directory:
+In the wizard, choose **Copy & open terminal**. Paste and run the copied command
+to check out the pinned recipe in a fresh directory and open it for review.
+Without the wizard, run these steps in order, stopping on any error:
 
 ```sh
 git clone --no-checkout https://github.com/mateuszkowalczyk/ancs-bridge.git ancs-bridge-build
@@ -27,7 +29,8 @@ less PKGBUILD
 ```
 
 Review the entire recipe (including all functions and its exact source pin and
-checksum), then quit `less` with **q**. Only if you accept it, run separately:
+checksum), then press **q** to quit `less`. Only if you accept the recipe, run
+this command in the same terminal:
 
 ```sh
 makepkg --syncdeps --install
@@ -58,6 +61,9 @@ the new executable:
 ```sh
 systemctl --user restart ancs-bridge.service
 ```
+
+After checking a compatible upgrade with a running service, the panel keeps
+this command visible until you choose **Done**.
 
 The panel does not restart it for you. If the service was stopped, leave it
 stopped until you want it running. Do not forget your phone, run setup/repair,

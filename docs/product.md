@@ -86,14 +86,16 @@ upgrade required states), not a separate window or automatic onboarding popup.
 The wizard replaces dashboard content with one short step at a time.
 
 1. **Setup checks:** check exact daemon version/API, configuration, and system
-   readiness. Missing or incompatible daemons get a visible-terminal, copyable
-   workflow to review the pinned `ancs-bridge` PKGBUILD and build/install the
-   pacman-managed package locally with `makepkg`. The plugin never controls the
-   package manager. If upgrading a configured integration, keep the existing
-   pairing and configuration, manually restart the user service if it was
-   running, and return to the dashboard. Only an unconfigured compatible
-   daemon with successful checks proceeds to pairing preparation. After the user
-   chooses Continue, a new refresh verifies compatibility and configuration.
+   readiness. If the daemon is missing or incompatible, run the copied command
+   to review the pinned `ancs-bridge` PKGBUILD. Press **q** to exit the review,
+   then run `makepkg --syncdeps --install` only if you accept the recipe.
+   The plugin never controls the package manager. If upgrading a configured
+   integration, keep the existing pairing and configuration. If the service was
+   running, the wizard keeps the manual restart reminder visible after checking
+   the upgrade, until you choose Done and return to the dashboard. Only an
+   unconfigured compatible daemon with successful checks proceeds to pairing
+   preparation. After the user chooses Continue, a new refresh verifies
+   compatibility and configuration.
 2. **Prepare for pairing:** if this iPhone was paired before, instruct the user
    to remove the old pairing on Omarchy and iPhone, and wait for Continue.
    Existing pairing reuse is safe only when daemon diagnostics prove ANCS

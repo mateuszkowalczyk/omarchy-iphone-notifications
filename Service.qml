@@ -43,6 +43,7 @@ Item {
   property string setupStep: "idle"
   property string setupErrorCode: ""
   property bool setupDependencyPending: false
+  property bool setupUpgradePending: false
   property bool setupPairingRequested: false
   property bool setupLaunchPending: false
   property string setupDeviceName: ""
@@ -56,12 +57,12 @@ Item {
   property bool setupHandoffCheckPending: false
   property int setupHandoffCheckAttempts: 0
   readonly property int setupHandoffMaxChecks: 5
-  readonly property bool setupBusy: root.setupActive && ["pairingReset", "install", "allowNotifications", "error", "complete"].indexOf(root.setupStep) === -1
+  readonly property bool setupBusy: root.setupActive && ["pairingReset", "install", "allowNotifications", "error", "complete", "upgradeComplete"].indexOf(root.setupStep) === -1
   readonly property string setupTitle: root.setupStep === "confirmation" && root.setupExistingBond
     ? "Use the existing pairing?" : Setup.stepTitle(root.setupStep)
   readonly property string setupMessage: root.setupStep === "error"
     ? Setup.errorMessage(root.setupErrorCode) : Setup.stepMessage(root.setupStep)
-  readonly property bool setupDoneAvailable: root.setupStep === "complete" && !setupProcess.running
+  readonly property bool setupDoneAvailable: (root.setupStep === "complete" || root.setupStep === "upgradeComplete") && !setupProcess.running
     && !root.setupDependencyPending && !setupEnableProcess.running && !root.setupHandoffCheckPending
   property bool pairingResetActive: false
   property string pairingResetStep: "idle"
@@ -149,6 +150,7 @@ Item {
     root.setupActive = true
     root.setupStep = "checking"
     root.setupErrorCode = ""
+    root.setupUpgradePending = root.daemonAvailable && !root.apiCompatible
     root.setupDeviceName = ""
     root.setupPasskey = ""
     root.setupPairingRequested = false
@@ -209,6 +211,7 @@ Item {
     var launchPending = root.setupLaunchPending
     root.setupLaunchPending = false
     if (!root.apiCompatible) {
+      if (root.daemonAvailable) root.setupUpgradePending = true
       root.setupStep = "install"
       setupInstallTimer.start()
       return
@@ -231,6 +234,10 @@ Item {
       }
     } else if (root.status.state !== "unconfigured") {
       // Installing a replacement binary does not invalidate an existing setup.
+      if (root.setupUpgradePending && root.serviceActive) {
+        root.setupStep = "upgradeComplete"
+        return
+      }
       root.setupActive = false
       root.setupStep = "idle"
     } else if (launchPending) {

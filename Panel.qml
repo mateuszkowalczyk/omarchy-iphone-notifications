@@ -45,6 +45,7 @@ Panel {
   readonly property var dashboard: Dashboard.viewModel(root.bridgeService)
   readonly property string setupStep: root.bridgeService && root.bridgeService.setupActive
     ? root.bridgeService.setupStep : "idle"
+  onSetupStepChanged: if (root.setupStep === "upgradeComplete") root.setupActionIndex = 0
   readonly property bool setupVisible: root.setupMode && !!root.bridgeService && root.bridgeService.setupActive
   readonly property string pairingResetStep: root.bridgeService && root.bridgeService.pairingResetActive
     ? root.bridgeService.pairingResetStep : "idle"
@@ -205,7 +206,7 @@ Panel {
       if (root.setupActionIndex === 0) setup.confirmPairing(true)
       else if (root.setupActionIndex === 1) setup.confirmPairing(false)
       else root.cancelSetup()
-    } else if (root.setupStep === "complete") {
+    } else if (root.setupStep === "complete" || root.setupStep === "upgradeComplete") {
       if (setup.finishSetup()) root.setupMode = false
     } else if (root.setupStep === "error") {
       if (root.setupActionIndex === 0) setup.retrySetup()
@@ -234,7 +235,6 @@ Panel {
     if (root.setupStep === "allowNotifications") return 2
     if (root.setupStep === "confirmation") return 3
     if (root.setupStep === "error") return 2
-    if (root.setupStep === "complete") return 1
     return 1
   }
 
@@ -515,6 +515,26 @@ Panel {
       }
 
       Text {
+        visible: root.setupStep === "install"
+        width: parent.width
+        text: "makepkg --syncdeps --install"
+        color: root.contentForeground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.Wrap
+      }
+
+      Text {
+        visible: root.setupStep === "install" && root.compact.status === "UPGRADE REQUIRED"
+        width: parent.width
+        text: Setup.stepMessage("upgradeComplete")
+        color: root.secondaryForeground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.Wrap
+      }
+
+      Text {
         visible: root.setupStep === "pairing"
         width: parent.width
         text: "On your iPhone, open <b>Settings → Bluetooth</b> and choose <b>&quot;omarchy&quot;</b>."
@@ -619,7 +639,7 @@ Panel {
         }
 
         Button {
-          visible: root.setupStep === "complete"
+          visible: root.setupStep === "complete" || root.setupStep === "upgradeComplete"
           enabled: !!(root.bridgeService && root.bridgeService.setupDoneAvailable)
           text: "Done"
           foreground: root.contentForeground
@@ -873,7 +893,7 @@ Panel {
         : root.activateDashboardAction()
       onCloseRequested: root.removalVisible ? root.closeRemoval()
         : root.pairingResetVisible ? root.closePairingReset()
-        : (root.setupVisible ? root.cancelSetup() : root.close())
+        : (root.setupVisible && root.setupStep !== "upgradeComplete" ? root.cancelSetup() : root.close())
       onTabRequested: function(direction) {
         if (root.removalVisible) root.moveRemovalAction(direction)
         else if (root.pairingResetVisible) root.movePairingResetAction(direction)
