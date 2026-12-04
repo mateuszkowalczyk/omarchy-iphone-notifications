@@ -90,8 +90,9 @@ The wizard replaces dashboard content with one short step at a time.
    to review the pinned `ancs-bridge` PKGBUILD. Press **q** to exit the review,
    then run `makepkg --syncdeps --install` only if you accept the recipe.
    The plugin never controls the package manager. If upgrading a configured
-   integration, keep the existing pairing and configuration, manually restart
-   the user service if it was running, and return to the dashboard. Only an
+   integration, keep the existing pairing and configuration. If the service was
+   running, the wizard keeps the manual restart reminder visible after checking
+   the upgrade, until you choose Done and return to the dashboard. Only an
    unconfigured compatible daemon with successful checks proceeds to pairing
    preparation. After the user chooses Continue, a new refresh verifies
    compatibility and configuration.

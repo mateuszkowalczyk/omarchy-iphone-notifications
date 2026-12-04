@@ -62,6 +62,9 @@ the new executable:
 systemctl --user restart ancs-bridge.service
 ```
 
+After checking a compatible upgrade with a running service, the panel keeps
+this command visible until you choose **Done**.
+
 The panel does not restart it for you. If the service was stopped, leave it
 stopped until you want it running. Do not forget your phone, run setup/repair,
 or migrate the saved configuration just to upgrade.

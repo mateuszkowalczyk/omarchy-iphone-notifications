@@ -126,10 +126,10 @@ and does not depend on AUR or a prebuilt repository.
 Setup uses the dashboard's read-only version/status refresh. Missing or
 incompatible daemons reach the manual recipe instructions and cannot enter
 daemon-mutating workflows. For a configured integration, a compatible
-version/status refresh returns to the dashboard instead of pairing. Upgrading
-preserves the saved bond and configuration; the user manually restarts a
-running service to load the new executable. The widget does not claim
-package-manager success from terminal launch or manage the restart itself.
+version/status refresh skips pairing. Upgrading preserves the saved bond and
+configuration. If the service is running, the wizard keeps the manual restart
+instruction available until dismissed. The widget does not claim package-manager
+success from terminal launch or manage the restart itself.
 
 Setup, service control, reset, and removal are mutually exclusive. Always stop
 the production unit before setup, even when cached active state says inactive:

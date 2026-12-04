@@ -149,19 +149,21 @@ ShellRoot {
   property bool ready: true
   property bool installing: false
   property bool upgrading: false
+  property bool upgraded: false
 
   QtObject {
     id: service
     property string uiState: root.ready ? "ready" : "waiting"
     property string serviceState: "active"
     property bool daemonAvailable: !root.installing || root.upgrading
-    property bool apiCompatible: !root.installing
+    property bool apiCompatible: !root.installing || root.upgraded
     property bool serviceToggleAvailable: true
     property bool serviceToggleChecked: true
     property bool serviceChanging: false
     property bool removalAvailable: !root.ready
     property bool setupActive: root.installing
-    property string setupStep: "install"
+    property string setupStep: root.upgraded ? "upgradeComplete" : "install"
+    property bool setupDoneAvailable: root.upgraded
     property string setupTitle: Setup.stepTitle(setupStep)
     property string setupMessage: Setup.stepMessage(setupStep)
     property string setupPasskey: ""
@@ -175,6 +177,10 @@ ShellRoot {
       connected: root.ready, servicesResolved: root.ready, ancsAvailable: root.ready, subscribed: root.ready
     })))
     function refresh() {}
+    function finishSetup() {
+      root.installing = false
+      return true
+    }
   }
 
   Window {
@@ -246,6 +252,21 @@ ShellRoot {
     }))
   }
 
+  function finishUpgrade() {
+    const keys = widget.data.find(child => child.focusTarget).focusTarget
+    const holder = keys.parent
+    const note = findText(holder, service.setupMessage)
+    const done = findText(holder, "Done")
+    console.log("UPGRADE_PANEL " + JSON.stringify({
+      message: note && note.text,
+      noteFits: !!note && !!done && note.contentWidth <= note.width
+        && note.mapToItem(holder, 0, note.height).y <= done.mapToItem(holder, 0, 0).y,
+      doneSelected: !!done && done.hasCursor,
+      installStillVisible: !!findText(holder, "Copy & open terminal")
+    }))
+    keys.activateRequested()
+  }
+
   Component.onCompleted: Qt.callLater(function() {
     widget.open()
     Qt.callLater(function() {
@@ -260,7 +281,17 @@ ShellRoot {
           root.upgrading = true
           Qt.callLater(function() {
             measureInstall()
-            Qt.quit()
+            widget.setupActionIndex = 1
+            root.upgraded = true
+            widget.data.find(child => child.focusTarget).focusTarget.closeRequested()
+            widget.open()
+            Qt.callLater(function() {
+              finishUpgrade()
+              Qt.callLater(function() {
+                measure("Configured Device")
+                Qt.quit()
+              })
+            })
           })
         })
       })
@@ -297,7 +328,7 @@ test("native panel lays out literal phone names and the manual install steps", {
     const output = run.stdout + run.stderr
     assert.equal(run.status, 0, output)
     const results = [...output.matchAll(/PHONE_NAME (\{[^\n]+\})/g)].map(([, json]) => JSON.parse(json))
-    assert.deepEqual(results.map(result => result.label), ["Connected Device", "Configured Device"], output)
+    assert.deepEqual(results.map(result => result.label), ["Connected Device", "Configured Device", "Configured Device"], output)
     for (const { label, width, expectedWidth, truncated } of results) {
       assert.ok(expectedWidth > 0, `${label}: no Qt text layout`)
       assert.equal(width, expectedWidth, `${label}: the phone name did not lay out as literal text`)
@@ -323,6 +354,13 @@ test("native panel lays out literal phone names and the manual install steps", {
           `${mode}: text should fit before the actions (${JSON.stringify(item)})`)
       }
     }
+    const checkedUpgrade = output.match(/UPGRADE_PANEL (\{[^\n]+\})/)
+    assert.ok(checkedUpgrade, output)
+    const { message, noteFits, doneSelected, installStillVisible } = JSON.parse(checkedUpgrade[1])
+    assert.match(message, /No need to re-pair.*restart it after upgrading:\nsystemctl --user restart ancs-bridge\.service/s)
+    assert.equal(noteFits, true, "the post-check restart command fits before Done")
+    assert.equal(doneSelected, true, "Done is keyboard-selected after Check again")
+    assert.equal(installStillVisible, false, "the upgrade reminder does not ask users to review again")
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

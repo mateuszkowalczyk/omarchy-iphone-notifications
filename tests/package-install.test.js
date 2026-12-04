@@ -221,14 +221,30 @@ test("pairing waits for compatibility evidence collected after the asynchronous 
   }
 })
 
-test("upgrading a configured phone returns to the dashboard without starting doctor or pairing", () => {
-  for (const fixture of ["status-ready-live.json", "status-ready-stale.json"]) {
+test("upgrading a configured phone keeps a manual restart reminder only for a running service", () => {
+  for (const [fixture, active, retry] of [
+    ["status-ready-live.json", true, false],
+    ["status-ready-live.json", true, true],
+    ["status-ready-stale.json", false, false]
+  ]) {
     const c = controller()
     c.root.startSetupChecks()
     reportVersion(c, '{"apiVersion":1,"version":"0.1.0"}')
     c.root.checkSetupDependency()
     reportVersion(c)
-    reportStatus(c, read(`tests/fixtures/${fixture}`))
+    if (retry) {
+      reportStatus(c, "", 0, "enabled")
+      assert.equal(c.root.setupStep, "error")
+      assert.equal(c.root.retrySetup(), true)
+      reportVersion(c)
+    }
+    reportStatus(c, read(`tests/fixtures/${fixture}`), active ? 0 : 3, active ? "enabled" : "disabled")
+    if (active) {
+      assert.equal(c.root.setupActive, true)
+      assert.equal(c.root.setupStep, "upgradeComplete")
+      assertNoPairingMutation(c)
+      assert.equal(c.root.finishSetup(), true)
+    }
     assert.equal(c.root.setupActive, false)
     assert.equal(c.root.setupStep, "idle")
     assert.equal(c.root.status.deviceAddress, "AA:BB:CC:DD:EE:FF")
