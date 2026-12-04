@@ -200,8 +200,9 @@ cleanup instructions and this warning.
   devices and stops phones from using Omarchy as a Bluetooth speaker or headset
   for the logged-in user. Playback and microphone support for headsets like
   AirPods remain available, but a WirePlumber restart may briefly interrupt
-  audio. Disclose both changes before pairing; there is no setup-time opt-out,
-  and the plugin never writes the audio rules.
+  audio. Warn about brief audio interruption before pairing and explain the
+  Bluetooth audio changes in the [README](../README.md#using-and-reconnecting).
+  There is no setup-time opt-out, and the plugin never writes the audio rules.
 - Retain/render operational metadata only (states, phone identity, timestamps,
   stable reason/error codes). Never display, retain, inspect, or log notification
   titles, bodies, app identifiers, or payloads, including in setup/test screens
