@@ -31,6 +31,18 @@ release obligations, not completed claims.
 - No notification actions, replies, history, filters, multiple phones, media
   control, Apple Media Service, MAP/SMS, or non-Omarchy frontends.
 
+## Notification preview limitation
+
+For the bounded hardware alpha, **Show Previews → Never** is an accepted known
+limitation, not a passing delivery test. On iPhone 15 Pro / iOS 27.0.1 with
+`ancs-bridge` Arch package `0.2.0-2`, notifications arrived on the phone but not
+the computer with Never, both locked and unlocked. Restoring **When Unlocked**
+restored forwarding; **Always** also delivered in a locked-phone test.
+Recommend **When Unlocked** or **Always**, without guaranteeing every app/device
+or attributing the cause to iOS or the daemon. See the
+[accepted scope decision](decisions/20261218-PDR-notification-preview-limitation.md).
+This exception does not establish full v1 acceptance or waive other release gates.
+
 ## Operational dashboard
 
 The bar icon uses the active theme's foreground and Nerd Font cellphone glyphs:
@@ -227,7 +239,8 @@ acceptance, and submission remain outstanding; see
 [architecture validation](architecture.md#validation-and-release-gates).
 
 Release requires reliable guided pairing to ready; next-notification delivery
-after routine reconnect without intervention; correct notification behavior;
+after routine reconnect without intervention; correct notification behavior
+within the accepted hardware-alpha preview-setting scope;
 reversible Bluetooth audio changes with working AirPods; content-free
 plugin state/logs/diagnostics; safe API incompatibility and cancellation; and no
 dead integration after component restart, suspend, or range loss.
@@ -241,6 +254,7 @@ support only after the same complete matrix passes.
 
 ## Related decisions
 
+- [Accepted notification preview limitation](decisions/20261218-PDR-notification-preview-limitation.md)
 - [Compact dashboard and explicit control](decisions/20260823-PDR-compact-dashboard.md)
 - [Guided setup and permission handoff](decisions/20260828-PDR-guided-setup.md)
 - [Narrow missing-pairing reset](decisions/20260828-PDR-missing-pairing-reset.md)

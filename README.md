@@ -29,6 +29,15 @@ The tested target is Omarchy 4, Quickshell 0.3, BlueZ 5.87, the validated Intel
 Bluetooth controller, and a physical iPhone. Other adapters are experimental.
 Broader hardware, privacy/security, and release validation remain outstanding.
 
+### iPhone notification previews
+
+Known limitation: on iPhone 15 Pro / iOS 27.0.1 with `ancs-bridge` Arch package
+`0.2.0-2`, **Settings → Notifications → Show Previews → Never** delivered
+notifications on the phone but not the computer. Restoring **When Unlocked**
+restored forwarding; **Always** also worked in a locked-phone test. Use **When
+Unlocked** or **Always** for forwarding. The cause is unknown, and these results
+do not guarantee every app or device.
+
 ### Upgrade an existing installation
 
 Build and install the pinned package in place. If the service was running,
