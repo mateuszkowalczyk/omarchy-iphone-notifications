@@ -27,7 +27,7 @@ that the codes match, tap **Pair** on the iPhone, then confirm in the panel. Tap
 **Allow** when the iPhone asks to share notifications. Setup may briefly interrupt
 audio; the changes are explained below.
 
-## Everyday use and reconnecting
+## Using and reconnecting
 
 Setup enables forwarding at login. The panel's service toggle starts or stops
 the daemon without changing that login setting. Disabling the widget **does not
@@ -43,7 +43,7 @@ that integration before pairing again.
 You and Omarchy control the computer's Bluetooth power. If it is off, turn it on
 in Omarchy; the widget never turns it on for you.
 
-## Bluetooth audio and privacy
+### Bluetooth audio and privacy
 
 For your user account, setup hides the configured iPhone from Omarchy's Bluetooth
 audio devices and stops phones from using Omarchy as a Bluetooth speaker or
