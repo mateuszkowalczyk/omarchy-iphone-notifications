@@ -4,10 +4,11 @@
 
 `omarchy-iphone-notifications` is a source-only Omarchy shell plugin, not an ANCS
 implementation. Plugin ID: `mateuszkowalczyk.iphone-notifications`; manifest
-version: `0.1.0`; MIT license metadata.
+version: `0.1.0`; [MIT licensed](../LICENSE).
 
 The plugin owns UI, validated operational state, process coordination, and
-Omarchy Bluetooth-power policy. The installed daemon owns GATT/ANCS, HID and
+read-only Bluetooth observation. Bluetooth power belongs to the user and
+Omarchy, not the plugin. The installed daemon owns GATT/ANCS, HID and
 ANCS-soliciting advertisements, temporary pairing agent, trust/configuration,
 notification delivery, both Bluetooth audio rules, and lifecycle cleanup.
 Quickshell Bluetooth is used for adapter/device observation, not GATT/ANCS or
@@ -27,9 +28,9 @@ Fixtures are reviewed examples, not a competing contract.
 | --- | --- |
 | `manifest.json` | Source-only `bar-widget` and `service` kinds; `keepLoaded: true`; one widget instance |
 | `Panel.qml` | Combined bar widget and anchored `KeyboardPanel`, dashboard, setup/reset/removal modes, routing, keyboard/focus/accessibility |
-| `Service.qml` | Shared model/controller; adapter observation; daemon/version/status/service refresh; process coordination; Bluetooth power; lifecycle verification |
+| `Service.qml` | Shared model/controller; read-only adapter observation; daemon/version/status/service refresh; process coordination; lifecycle verification |
 | `lib/Contract.js` | API v1 JSON/JSONL validation, safe status projection, top-level state mapping |
-| `lib/Commands.js` | Fixed argv and setup-stdin messages; Bluetooth backoff schedule |
+| `lib/Commands.js` | Fixed argv and setup-stdin messages |
 | `lib/Dashboard.js` | Fixed status/guidance, glyphs, compact and metadata view models |
 | `lib/Setup.js` | Plain-language wizard step/error mapping |
 | `lib/PairingReset.js` | Strict reset eligibility, cleanup verification, safe copy |
@@ -109,7 +110,6 @@ of daemon output, phone names, addresses, or diagnostics is allowed.
 | Setup handoff | `systemctl --user enable --now ancs-bridge.service` |
 | Reconciliation | `systemctl --user is-active/is-enabled ancs-bridge.service` |
 | Reset / confirmed removal | `ancs-bridge teardown --forget-device` |
-| Bluetooth power | `omarchy bluetooth power on` |
 | Package build/install | User-invoked, visible-terminal workflow to review the public `ancs-bridge` repository's PKGBUILD and build/install locally with `makepkg` |
 | Optional package removal | Open a plain terminal; offer user-run `sudo pacman -R ancs-bridge` only after verified cleanup |
 
@@ -178,10 +178,10 @@ state. Neither authorizes pairing nor verifies cleanup.
   to any phone while retaining headset playback and microphone support. Setup
   may restart WirePlumber; teardown removes both rules. The plugin discloses
   the changes but never writes the rules.
-- Bluetooth-power requests are debounced and backed off through the fixed
-  1/2/5/10/30-second schedule, with one power process at a time. Persistent
-  rfkill recovery belongs to Omarchy. Polling/install/cleanup transitions must
-  not produce command storms.
+- Bluetooth power and rfkill recovery belong to the user and Omarchy. The plugin
+  observes adapter availability/power but issues no power commands or retries.
+  Powered-off guidance asks the user to turn Bluetooth on in Omarchy; observation
+  and ordinary daemon status continue when power returns.
 - Incoming iPhone reconnection belongs to the daemon. It recreates stale
   advertisements/handles after disconnect, BlueZ restart, adapter loss, or
   resume, with its documented backoff/reconciliation. The plugin does not add
@@ -304,6 +304,7 @@ Application behavior and daemon ownership are unchanged.
 
 ## Related decisions
 
+- [User-controlled Bluetooth power and MIT licensing](decisions/20261223-PDR-bluetooth-power-and-license.md)
 - [Accepted notification preview limitation](decisions/20261218-PDR-notification-preview-limitation.md)
 - [Source-only daemon and API boundary](decisions/20260822-ADR-daemon-boundary.md)
 - [Verified daemon-owned cleanup](decisions/20260829-ADR-verified-teardown.md)

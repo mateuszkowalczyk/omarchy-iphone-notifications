@@ -63,10 +63,13 @@ If the panel stays at “waiting for iPhone,” turn Bluetooth off and back on i
 iPhone **Settings → Bluetooth**, then wait for it to reconnect. Do not routinely
 forget or re-pair the phone to fix a temporary disconnect.
 
-Bluetooth stays powered while the plugin is enabled. For your user account,
-setup hides the paired iPhone from Omarchy’s Bluetooth audio devices and stops
-any phone from using Omarchy as a Bluetooth speaker or headset. Playback and
-microphone support for Bluetooth headsets like AirPods remain available, though
+You and Omarchy control Bluetooth power; the plugin never turns it on for you.
+If Bluetooth is off, turn it on in Omarchy to let the iPhone reconnect.
+
+For your user account, setup hides the paired iPhone from Omarchy’s Bluetooth
+audio devices and stops any phone from using Omarchy as a Bluetooth speaker or
+headset. Playback and microphone support for Bluetooth headsets like AirPods
+remain available, though
 restarting WirePlumber during setup may briefly interrupt audio. The plugin keeps
 operational metadata only—not notification titles, text, apps, or payloads—and
 has no analytics or telemetry.
