@@ -264,7 +264,7 @@ ShellRoot {
       doneSelected: !!done && done.hasCursor,
       installStillVisible: !!findText(holder, "Copy & open terminal")
     }))
-    keys.activateRequested()
+    keys.activateRequested(Qt.NoModifier)
   }
 
   Component.onCompleted: Qt.callLater(function() {
