@@ -269,6 +269,13 @@ cover:
   both audio rules removed, WirePlumber healthy, correct iPhone-side guidance, and
   separate visible package removal.
 
+For the bounded hardware alpha, the
+[accepted preview-setting limitation](decisions/20261218-PDR-notification-preview-limitation.md)
+allows **Show Previews → Never** to remain a known delivery limitation, not a
+passing matrix case. Recommend the tested **When Unlocked** or **Always**
+settings. This exception does not establish a root cause, guarantee other
+apps/devices, or waive the remaining matrix and release gates.
+
 Before release, run the current
 [marketplace security scanner](https://github.com/HANCORE-linux/omarchy-plugin-marketplace/blob/main/SECURITY.md)
 with no bundled-binary finding, review package/service capabilities, audit fixed
@@ -297,6 +304,7 @@ Application behavior and daemon ownership are unchanged.
 
 ## Related decisions
 
+- [Accepted notification preview limitation](decisions/20261218-PDR-notification-preview-limitation.md)
 - [Source-only daemon and API boundary](decisions/20260822-ADR-daemon-boundary.md)
 - [Verified daemon-owned cleanup](decisions/20260829-ADR-verified-teardown.md)
 - [User-run narrow package removal](decisions/20261017-PDR-manual-package-removal.md)
