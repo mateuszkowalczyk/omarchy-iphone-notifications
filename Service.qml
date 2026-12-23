@@ -780,7 +780,7 @@ Item {
     root._statusLineCount = 0
     statusProcess.running = true
     serviceProcess.running = true
-    serviceEnabledProcess.running = true
+    serviceEnabledProcess.startDocument()
   }
 
   function finishDataRefresh() {
@@ -979,12 +979,14 @@ Item {
     }
   }
 
-  LaunchCheckedProcess {
+  DocumentProcess {
     id: serviceEnabledProcess
     command: Commands.systemd("is-enabled")
-    stdout: StdioCollector { id: serviceEnabledStdout; waitForEnd: true }
-    onFailedToStart: root.finishServiceEnabledCheck("")
-    onExited: root.finishServiceEnabledCheck(String(serviceEnabledStdout.text || ""))
+    onFailedToStart: {
+      takeDocument(false)
+      root.finishServiceEnabledCheck("")
+    }
+    onExited: root.finishServiceEnabledCheck(takeDocument(true))
   }
 
   LaunchCheckedProcess {

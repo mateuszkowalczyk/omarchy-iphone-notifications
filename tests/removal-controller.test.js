@@ -38,7 +38,8 @@ function controller(launch = () => {}) {
     launches: [], removalProcess: { running: false }, serviceControlProcess: { running: false },
     pairingResetProcess: { running: false },
     versionProcess: { running: false, startDocument() { this.running = true } }, statusProcess: { running: false },
-    serviceProcess: { running: false }, serviceEnabledProcess: { running: false },
+    serviceProcess: { running: false },
+    serviceEnabledProcess: { running: false, startDocument() { this.running = true } },
     pairingResetTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } },
     removalTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } },
     removalProcessTimer: { running: false, stop() { this.running = false }, restart() { this.running = true } }

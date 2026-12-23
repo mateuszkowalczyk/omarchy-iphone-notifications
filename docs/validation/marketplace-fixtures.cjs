@@ -48,7 +48,8 @@ const observer = `
   }
   function reportAudit() {
     root.auditResult.retainedCanary = root.retainsCanary()
-    root.auditResult.unitCollectorCanary = serviceEnabledStdout.text.includes(Quickshell.env("AUDIT_MARKER"))
+    root.auditResult.unitCollectorCanary = !!serviceEnabledProcess.stdout
+      && String(serviceEnabledProcess.stdout["text"] || "").includes(Quickshell.env("AUDIT_MARKER"))
     root.auditResult.unitEnabledState = root.serviceEnabledState
     root.auditResult.statusProjected = !JSON.stringify([root.status, root._statusCandidate]).includes(Quickshell.env("AUDIT_MARKER"))
     root.auditResult.permissionNotConfirmed = !root.setupAllowConfirmed
