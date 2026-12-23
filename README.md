@@ -1,103 +1,112 @@
 # iPhone notifications for Omarchy
 
-This source-only Omarchy plugin guides setup and shows the state of
-[`ancs-bridge`](https://github.com/mateuszkowalczyk/ancs-bridge), which forwards
-iPhone notifications to your desktop. The daemon is a separate required
-dependency; the plugin does not handle notification content.
+```sh
+omarchy plugin add https://github.com/mateuszkowalczyk/omarchy-iphone-notifications --enable
+```
 
-## Install and set up
+Open **iPhone notifications** from its bar icon and choose **Start setup**. The
+widget guides you through installing the daemon, pairing your iPhone and allowing
+notifications.
 
-This repository is not yet a public Omarchy plugin release. Use the plugin
-repository URL and access supplied by its maintainer. [Omarchy plugins](https://omarchy.org/manual/shell-plugins/)
-run unsandboxed inside the shell, so review code before enabling it.
+## Setup and requirements
 
-Use `omarchy plugin add REPOSITORY_URL --enable`, replacing `REPOSITORY_URL`
-with the plugin URL supplied by its maintainer.
+This repository is private and is not yet a public plugin release; installation
+requires access from its maintainer. [Omarchy plugins](https://omarchy.org/manual/shell-plugins/)
+run unsandboxed inside the shell, so review the code before enabling it.
 
-Then open **iPhone notifications** from its bar icon and choose **Start setup**.
-The plugin requires exactly `ancs-bridge` **0.2.0** with machine API **1**.
-If the daemon is missing or incompatible, use **Copy & open terminal** and run
-the copied command to review the [pinned PKGBUILD](https://github.com/mateuszkowalczyk/ancs-bridge/blob/2eb58959d155f14677d49a656f5665a7ac3cebd0/PKGBUILD).
-Press **q** to leave the review, then run `makepkg --syncdeps --install` only if
-you accept the recipe.
-See the [package guide](docs/daemon-package.md) for the full review and install
-steps. The plugin does not run the recipe or package
-manager. Follow the wizard to pair: open iPhone **Settings → Bluetooth**, select
-**omarchy**, check the matching passkey, and allow notifications when asked.
+The widget requires the separate [`ancs-bridge`](https://github.com/mateuszkowalczyk/ancs-bridge)
+daemon, exactly **0.2.0**, machine API **1**. The reviewed Arch package is
+**0.2.0-2**. If it is missing or incompatible, choose **Copy & open terminal** in
+the wizard and run the copied command to review the pinned PKGBUILD. Press **q**
+to exit, then run `makepkg --syncdeps --install` only if you accept the recipe.
+The widget does not run the recipe or package manager. See the
+[package guide](docs/daemon-package.md) for the exact pins and installation steps.
 
-The tested target is Omarchy 4, Quickshell 0.3, BlueZ 5.87, the validated Intel
-Bluetooth controller, and a physical iPhone. Other adapters are experimental.
-Broader hardware, privacy/security, and release validation remain outstanding.
+For pairing, open iPhone **Settings → Bluetooth** and select **omarchy**. Check
+that the codes match, tap **Pair** on the iPhone, then confirm in the panel. Tap
+**Allow** when the iPhone asks to share notifications. Setup may briefly interrupt
+audio; the changes are explained below.
 
-### iPhone notification previews
+## Using and reconnecting
 
-Known limitation: on iPhone 15 Pro / iOS 27.0.1 with `ancs-bridge` Arch package
-`0.2.0-2`, **Settings → Notifications → Show Previews → Never** delivered
-notifications on the phone but not the computer. Restoring **When Unlocked**
-restored forwarding; **Always** also worked in a locked-phone test. Use **When
-Unlocked** or **Always** for forwarding. The cause is unknown, and these results
-do not guarantee every app or device.
+Setup enables forwarding at login. The panel's service toggle starts or stops
+the daemon without changing that login setting. Disabling the widget **does not
+stop or disable `ancs-bridge.service`**; stop it with the panel toggle first if
+that is what you want.
 
-### Upgrade an existing installation
+If the bridge stays waiting for the iPhone, turn Bluetooth off and back on in
+iPhone **Settings → Bluetooth**, then give it time to reconnect. Do not
+routinely forget or re-pair the phone for a temporary disconnect. If the panel
+specifically reports a missing saved pairing, use **Set up again** to clean up
+that integration before pairing again.
 
-Build and install the pinned package in place. If the service was running,
-restart it yourself to load the new executable:
+You and Omarchy control the computer's Bluetooth power. If it is off, turn it on
+in Omarchy; the widget never turns it on for you.
+
+### Bluetooth audio and privacy
+
+For your user account, setup hides the configured iPhone from Omarchy's Bluetooth
+audio devices and stops phones from using Omarchy as a Bluetooth speaker or
+headset. Bluetooth headset playback and microphones, including AirPods, remain
+available. Restarting WirePlumber during setup may briefly interrupt audio.
+
+The daemon forwards notifications locally and read-only. This source-only widget
+retains operational metadata, not notification titles, text, apps or payloads.
+There is no analytics or telemetry.
+
+## Compatibility and notification previews
+
+The initial target is Omarchy 4, Quickshell 0.3, BlueZ 5.87, the tested Intel
+controller and a physical iPhone. Other adapters are experimental; full hardware,
+privacy/security and release acceptance are not established.
+
+On iPhone 15 Pro / iOS 27.0.1 with daemon package `0.2.0-2`, **Show Previews →
+Never** delivered notifications on the phone but not the computer, locked or
+unlocked. Restoring **When Unlocked** restored forwarding; **Always** also worked
+in a locked-phone test. Use **Settings → Notifications → Show Previews → When
+Unlocked** or **Always**. The cause is unknown, and this does not guarantee every
+app or device.
+
+## Upgrading the daemon
+
+Build and install the pinned package in place using the package guide. Keep the
+existing pairing and configuration; no re-pairing or configuration migration is
+needed. If the service was running, restart it yourself after the upgrade:
 
 ```sh
 systemctl --user restart ancs-bridge.service
 ```
 
-Return to the panel. Keep your current iPhone pairing and configuration; the
-upgrade does not require re-pairing or configuration migration. Leave a service
-that was stopped stopped, unless you want to start it.
+Leave a previously stopped service stopped unless you want to start it.
 
-## Using and reconnecting
+## Removing the integration
 
-The panel's service toggle starts or stops the daemon process; it does not
-change whether the service starts at login. Disabling the Omarchy plugin unloads
-its interface and Omarchy plugin service, but **does not stop or disable
-`ancs-bridge.service`**.
-Stop the daemon with the panel toggle first if you want it stopped.
+Before removing the widget, use **Remove integration** beside the phone name:
 
-If the panel stays at “waiting for iPhone,” turn Bluetooth off and back on in
-iPhone **Settings → Bluetooth**, then wait for it to reconnect. Do not routinely
-forget or re-pair the phone to fix a temporary disconnect.
+- **Remove device** cleans up the integration and Linux-side pairing, keeping
+  the daemon package.
+- **Remove device & service** does the same cleanup, then offers
+  `sudo pacman -R ancs-bridge` for you to review and run, with normal pacman
+  confirmation. The widget neither runs it nor verifies package removal.
 
-You and Omarchy control Bluetooth power; the plugin never turns it on for you.
-If Bluetooth is off, turn it on in Omarchy to let the iPhone reconnect.
-
-For your user account, setup hides the paired iPhone from Omarchy’s Bluetooth
-audio devices and stops any phone from using Omarchy as a Bluetooth speaker or
-headset. Playback and microphone support for Bluetooth headsets like AirPods
-remain available, though
-restarting WirePlumber during setup may briefly interrupt audio. The plugin keeps
-operational metadata only—not notification titles, text, apps, or payloads—and
-has no analytics or telemetry.
-
-## Remove the integration
-
-Before removing the plugin, use the panel's **Remove integration** action:
-
-- **Remove device** removes the iPhone pairing and integration settings but
-  keeps the daemon package.
-- **Remove device & service** performs the same cleanup, then offers the
-  user-run command `sudo pacman -R ancs-bridge`. Review the command and pacman's
-  transaction yourself; the plugin does not run it or verify package removal.
-
-After either choice, forget **omarchy** in iPhone **Settings → Bluetooth**.
-Remove the plugin separately with:
+After either option, forget **omarchy** in iPhone **Settings → Bluetooth**.
+Remove the widget separately:
 
 ```sh
 omarchy plugin remove mateuszkowalczyk.iphone-notifications
 ```
 
-Deleting the plugin directory directly does not uninstall the daemon package or
-clean up its service, pairing, configuration, or audio rules. To clean up the
-integration, run the daemon's public cleanup command as your user:
+Deleting the plugin directory directly leaves its daemon package and can leave
+service, pairing, configuration and audio rules behind. For manual integration
+cleanup, run the daemon's public command as your user:
 
 ```sh
 ancs-bridge teardown --forget-device
 ```
 
-See the daemon's [CLI and cleanup documentation](https://github.com/mateuszkowalczyk/ancs-bridge/blob/e19e2869441646d72f3a4090270e98e4cf368fc6/README.md#integration)
-and the [package guide](docs/daemon-package.md) for package removal details.
+See the [daemon cleanup reference](https://github.com/mateuszkowalczyk/ancs-bridge/blob/e19e2869441646d72f3a4090270e98e4cf368fc6/README.md#integration)
+and [package guide](docs/daemon-package.md) for details.
+
+## License
+
+[MIT](LICENSE).
