@@ -1,12 +1,82 @@
 # Marketplace security/privacy revalidation — 2026-12-23
 
-**Bounded evidence, not release approval.** The offline scanner returned
-`review-required` with zero deterministic findings. The four earlier findings
-were rechecked, but a residual local diagnostic collector, missing hardware
-privacy evidence and incomplete native-panel validation prevent a full privacy
-or release PASS. No submission, visibility change or host mutation occurred.
+**Bounded evidence, not release approval.** The latest offline scan returned
+`review-required` with zero deterministic findings. The local collector finding
+and native-panel failure are resolved. A live synthetic notification check
+adds limited privacy evidence; unperformed checks still prevent a full privacy
+or release PASS. No submission or visibility change occurred.
 
-## Exact inputs and authority
+## Follow-up — reviewed fixes and live privacy checks
+
+The follow-up targets installed plugin candidate
+`2567e95326d56dc57e92e7121ab4a145e161926e`, archive SHA-256
+`8b99159e4fdcbe6f89e75c789fa337a5cf21bb474294b696e8cb5381c042dc24`.
+The operator authorized its installation and shell restart; all nine
+manifest/runtime files matched the export. Pairing, daemon package and audio
+policy were not changed. The daemon remained fresh READY/connected/subscribed,
+package `0.2.0-2`, CLI `0.2.0`, API `1`. Phone model/iOS and the rest of the
+environment were not re-recorded; do not import historical session pins.
+
+### Fix dispositions and exact-candidate scan
+
+- [#43](https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/43)
+  resolved R2a by releasing the per-run enablement collector before publishing
+  validated state. Its independent review passed; six inert cases cover
+  enabled, disabled/nonzero, valid/nonzero, malformed, command and launch failure.
+- [#44](https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/44)
+  resolved the native-panel harness failure by supplying the required signal
+  modifiers. Its independent review passed without weakened assertions. The
+  final handoff records **101/101 Node tests passed, zero skips**, and clean
+  whitespace. This is that handoff's evidence, not a new suite run here.
+- At `2026-12-23T13:16:51.808Z`, the unchanged offline transport scanned the exact
+  candidate using marketplace revision
+  `c42ea0e34b9e9c346a2988b8e26b332084f89438`. All eight scanner modules and
+  SECURITY/submission instructions were unchanged from the historical pin.
+  The first attempt stopped before scanner execution on the changed revision;
+  after checking the upstream comparison, hash-verified modules ran successfully.
+- Scan exit **0**, schema **1**, baseline **3**, selective, `review-required`,
+  zero findings, the same four capabilities and no bundled-executable
+  capability; **64 blobs verified**. No live intake, upload or public eligibility.
+- All **12 isolated real-Service cases plus the identity sink passed** on this
+  candidate. R2a's unexpected-output probe now produced unknown enablement with
+  no marker in the attached collector or sampled model. Every Service case had
+  zero marker matches in captured output and generated scratch files.
+- Reproduce this scan/fixture run with the commands below, substituting the
+  follow-up candidate and scanner pins. Any later submission commit still needs
+  an exact-SHA scan; a documentation-only follow-up is not an implicit rescan.
+
+### Live observation boundaries
+
+The operator generated one synthetic iPhone reminder and confirmed desktop
+delivery. `lastNotificationAt` advanced from the pre-test baseline while status
+remained fresh READY/connected/subscribed. Only marker counts and operational
+metadata were reported; no marker text, notification payload, device identity,
+raw logs or screenshots are included here.
+
+| Surface | Observed result and limit |
+| --- | --- |
+| Daemon status CLI and runtime `ancs-bridge/status.json` | Zero marker matches in both readable outputs. This is not a search of every daemon-owned file. |
+| Daemon `doctor` stdout/stderr | Command succeeded, seven checks, zero marker matches. No raw diagnostics published. |
+| Dashboard | Operator confirmed READY and phone identity, without the reminder title/body. This is visual evidence, not live memory inspection. |
+| Running Quickshell instance log | Supported `quickshell log --pid <running-shell-pid> --no-color` returned a nonempty log with zero marker matches. No log text published. |
+| Daemon and shell journal | Unit/tag and UID-filtered queries since the pre-notification baseline returned no entries. Empty coverage is not a demonstrated logging-path privacy pass. |
+| Live setup UI | **NOT RUN by explicit operator decision.** Do not remove/re-pair solely to repeat this check; isolated setup checks remain available. |
+| Retained live plugin state / heap and broader daemon files | **NOT VERIFIED.** Neither dashboard inspection nor isolated fixtures establishes these live surfaces are content-free. |
+
+The [setup privacy decision][setup-privacy] accepts only skipping that live
+check; it does not waive other gaps, change the metadata-only policy or authorize
+release. No new controlled range/endurance/pairing run is requested by this
+report. Remaining hardware cells stay as recorded in the [physical matrix][hardware].
+
+Durable follow-up evidence: [scan][followup-scan], [installation][followup-install],
+[live delivery/status][followup-delivery], [dashboard/doctor][followup-doctor],
+[skip decision][followup-skip] and [actual shell log][followup-log].
+
+## Historical audit — inputs and authority
+
+The sections below preserve the earlier `3bc505e` audit and its limitations.
+References to unresolved R2a/native-panel gates are historical; their current
+dispositions are above. These earlier isolated runs did not inspect the live host.
 
 - Branch: `issue-12-final-revalidation`; candidate/base:
   `3bc505e0851d0e72bde42fd5aace03a9e429eafe`, tree
@@ -28,7 +98,7 @@ or release PASS. No submission, visibility change or host mutation occurred.
   leave the repository private until just before an explicitly approved
   submission. GitHub still reported `private: true`.
 
-## Current marketplace requirements and scan
+## Historical marketplace requirements and scan
 
 The issue's [SECURITY.md link][security-link] resolves to
 `omacom/omarchy-plugin-marketplace`. Current `main`, pinned before execution:
@@ -135,7 +205,7 @@ phone identity are used; evidence reports booleans/counts, not payloads.
 | Explicit setup/permission | Only explicit Continue launches fake unit stop/setup; explicit confirmation writes exactly one `confirm` JSONL record. A subsequent incompatible setup event produces fixed error guidance and **0 enable/start** calls. Permission stays unconfirmed. Cancel during synthetic doctor output returns idle without retained marker. |
 | Output/files | **0 marker matches** in captured Quickshell stdout/stderr and generated scratch home/runtime/cache/config/data/state files in all 12 Service cases. Input fixture files are intentionally excluded. No journal was mounted/searched; scratch results are not physical journal/notification evidence. |
 
-### Residual R2a — local unit-probe stdout (low severity)
+### Historical residual R2a — local unit-probe stdout (low severity)
 
 An extra diagnostic probe supplied synthetic unexpected stdout from the **local
 `systemctl --user is-enabled ancs-bridge.service` process**, not a
@@ -170,7 +240,7 @@ does not turn those gaps into passes. Preserve accepted daily-use substitutions
 and the Never preview limitation; do not request new controlled endurance/range
 runs or assert full hardware acceptance from them.
 
-**Remaining actionable gates:** dispose R2a; complete authorized synthetic
+**Gates at the historical audit:** dispose R2a; complete authorized synthetic
 hardware privacy checks across daemon status/files, journal, retained live
 plugin state, setup UI and diagnostics; resolve the other unperformed pairing,
 audio/cleanup/environment cases or obtain an explicit alpha rescope; restore
@@ -179,8 +249,8 @@ then separately satisfy submission prerequisites and marketplace review. No
 release, complete hardware/privacy matrix, marketplace approval or certification
 is claimed. No work on other triaged issues was authorized.
 
-The existing native-panel test `tests/panel-layout.test.js:303` (assertion 329)
-has a recorded **Insufficient arguments** failure (`null !== 0`). It is outside
+At this historical audit, `tests/panel-layout.test.js:303` (assertion 329)
+had a recorded **Insufficient arguments** failure (`null !== 0`). It was outside
 this audit's fix scope. The small identity-sink check above does not conceal or
 replace it. The single final required Node/whitespace run, including any actual
 failure or skips, is recorded in the signed #12 handoff after these edits; no
@@ -240,6 +310,13 @@ inert fixture file; the corrected complete run produced the results above. This
 was fixture development, not a candidate cancellation failure or a hardware run.
 
 [issue]: https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/12
+[setup-privacy]: ../decisions/20261223-PDR-skip-live-setup-privacy-retest.md
+[followup-scan]: https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/12#issuecomment-7994034232
+[followup-install]: https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/12#issuecomment-7994426413
+[followup-delivery]: https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/12#issuecomment-7994609554
+[followup-doctor]: https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/12#issuecomment-7994685523
+[followup-skip]: https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/12#issuecomment-7994735995
+[followup-log]: https://github.com/mateuszkowalczyk/omarchy-iphone-notifications/issues/12#issuecomment-7994775789
 [policy]: ../decisions/20261223-PDR-bluetooth-power-and-license.md
 [package]: ../daemon-package.md
 [hardware]: physical-iphone-acceptance.md

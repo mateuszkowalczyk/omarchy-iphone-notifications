@@ -7,6 +7,12 @@ acceptance**. This document consolidates [#11][issue] observations; it adds no
 hardware runs. PASS below applies only to the stated observation. Missing
 measurements remain NOT RUN or partial, not inferred successes.
 
+A later [#12 follow-up](marketplace-security.md#follow-up--reviewed-fixes-and-live-privacy-checks)
+records limited live privacy observations on candidate `2567e95`. It does not
+retroactively pass the A/B rows below. The operator separately
+[skipped a live setup-UI privacy retest](../decisions/20261223-PDR-skip-live-setup-privacy-retest.md);
+that check remains NOT RUN, not a reason to repeat pairing.
+
 - Evidence sessions: 2026-12-03/04 and 2026-12-18; metadata-only operator reports
   and the read-only verification recorded alongside them in GitHub.
 - Evidence branch: `issue-11-physical-iphone-acceptance`; documentation HEAD/base:

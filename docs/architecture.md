@@ -276,6 +276,13 @@ passing matrix case. Recommend the tested **When Unlocked** or **Always**
 settings. This exception does not establish a root cause, guarantee other
 apps/devices, or waive the remaining matrix and release gates.
 
+The [live setup-UI privacy retest decision](decisions/20261223-PDR-skip-live-setup-privacy-retest.md)
+records that check as not performed rather than repeating removal/pairing solely
+for it. Isolated setup privacy checks remain evidence; this is not a full live
+privacy PASS or a waiver of other release gates. The
+[security follow-up](validation/marketplace-security.md#follow-up--reviewed-fixes-and-live-privacy-checks)
+separates the later live observations from historical fixture and hardware runs.
+
 Before release, run the current
 [marketplace security scanner](https://github.com/HANCORE-linux/omarchy-plugin-marketplace/blob/main/SECURITY.md)
 with no bundled-binary finding, review package/service capabilities, audit fixed

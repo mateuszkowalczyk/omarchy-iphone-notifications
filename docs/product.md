@@ -240,6 +240,11 @@ matrix. Marketplace scanning, full privacy/security checks, broader hardware
 acceptance, and submission remain outstanding; see
 [architecture validation](architecture.md#validation-and-release-gates).
 
+The operator [declined repeating pairing solely for a live setup-UI privacy
+check](decisions/20261223-PDR-skip-live-setup-privacy-retest.md). That check remains
+not performed, with isolated setup privacy coverage retained; no broader privacy
+or release waiver follows.
+
 Release requires reliable guided pairing to ready; next-notification delivery
 after routine reconnect without intervention; correct notification behavior
 within the accepted hardware-alpha preview-setting scope;
