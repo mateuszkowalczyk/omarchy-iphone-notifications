@@ -100,9 +100,6 @@ Item {
   readonly property string removalTitle: IntegrationRemoval.stepTitle(root.removalStep, root.removalErrorCode)
   readonly property string removalMessage: IntegrationRemoval.stepMessage(
     root.removalStep, root.removalErrorCode, root.removalRemovePackage)
-  property int powerAttempt: 0
-  property double lastPowerCommandMs: 0
-  readonly property int nextPowerRetryMs: Commands.backoffDelay(root.powerAttempt)
   readonly property bool serviceToggleAvailable: root.daemonAvailable && root.apiCompatible && !!root.status
     && (root.serviceState === "active" || root.serviceState === "inactive")
     && !root.setupActive && !root.pairingResetActive && !root.removalActive
@@ -120,20 +117,6 @@ Item {
   readonly property bool servicesResolved: !!(status && status.servicesResolved)
   readonly property bool ancsAvailable: !!(status && status.ancsAvailable)
   readonly property bool subscribed: !!(status && status.subscribed)
-
-  function requestBluetoothPowerOn() {
-    if (root.bluetoothEnabled || powerProcess.running) return false
-    var now = Date.now()
-    if (now - root.lastPowerCommandMs < root.nextPowerRetryMs) return false
-    root.lastPowerCommandMs = now
-    powerProcess.running = true
-    return true
-  }
-
-  function handlePowerExit(exitCode) {
-    if (exitCode === 0) root.powerAttempt = 0
-    else root.powerAttempt = Math.min(root.powerAttempt + 1, 4)
-  }
 
   function toggleService() {
     if (!root.serviceToggleAvailable || root.serviceChanging) return false
@@ -1011,12 +994,6 @@ Item {
     onExited: function(exitCode, exitStatus) {
       root.handleServiceControlExit(exitStatus === 0 ? exitCode : 127)
     }
-  }
-
-  Process {
-    id: powerProcess
-    command: Commands.bluetoothPowerOn()
-    onExited: function(exitCode) { root.handlePowerExit(exitCode) }
   }
 
   LaunchCheckedProcess {

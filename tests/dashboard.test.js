@@ -306,17 +306,31 @@ test("shows waiting while the service starts before fresh status arrives", () =>
   assert.equal(Dashboard.barTooltip(starting), "iPhone notifications: starting service")
 })
 
-test("treats Bluetooth power-off as an attention state", () => {
-  const bluetoothOff = service({
-    bluetoothEnabled: false,
-    status: status({ state: "waiting-for-adapter", connected: false }),
-    uiState: "waiting"
-  })
+test("guides user-controlled Bluetooth power and returns to ordinary status after restoration", () => {
+  const guidance = "Bluetooth is powered off. Turn it on in Omarchy to reconnect your iPhone."
+  for (const [state, uiState] of [["waiting-for-adapter", "waiting"], ["ready", "ready"]]) {
+    const bluetoothOff = service({
+      bluetoothEnabled: false,
+      status: status({ state }),
+      uiState
+    })
 
-  assert.equal(Dashboard.barIcon(bluetoothOff), "󰽁")
-  assert.equal(Dashboard.compactModel(bluetoothOff).status, "NEEDS ATTENTION")
-  assert.equal(Dashboard.compactModel(bluetoothOff).showConnectedDevice, false)
-  assert.equal(Dashboard.statusTooltip(bluetoothOff), "Bluetooth is powered off. Omarchy will keep trying to restore power.")
+    assert.equal(Dashboard.barIcon(bluetoothOff), "󰽁")
+    assert.equal(Dashboard.compactModel(bluetoothOff).status, "NEEDS ATTENTION")
+    assert.equal(Dashboard.compactModel(bluetoothOff).showConnectedDevice, false)
+    assert.equal(Dashboard.statusTooltip(bluetoothOff), guidance)
+    assert.equal(Dashboard.viewModel(bluetoothOff).guidance, guidance)
+
+    bluetoothOff.bluetoothEnabled = true
+    assert.equal(Dashboard.compactModel(bluetoothOff).status, uiState.toUpperCase())
+    assert.equal(Dashboard.compactModel(bluetoothOff).showConnectedDevice, state === "ready")
+    assert.notEqual(Dashboard.statusTooltip(bluetoothOff), guidance)
+  }
+  assert.equal(Dashboard.statusTooltip(service({
+    adapterAvailable: false,
+    status: status({ state: "error", reasonCode: "adapter-powered-off" }),
+    uiState: "attention"
+  })), guidance)
 })
 
 test("shows the connected device only for a ready service", () => {

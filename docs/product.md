@@ -6,7 +6,8 @@ Omarchy users with one physical iPhone should be able to install, pair, observe,
 recover, stop/start, and remove read-only iPhone notification forwarding through
 a compact, non-technical desktop experience.
 
-The source-only plugin owns the Omarchy UI and Bluetooth always-on policy.
+The source-only plugin owns the Omarchy UI and observes Bluetooth state.
+Bluetooth power stays under the user's and Omarchy's control.
 The installed [`ancs-bridge`](https://github.com/mateuszkowalczyk/ancs-bridge)
 daemon owns ANCS and delivers notifications through the standard Linux
 notification system. The plugin never handles notification content.
@@ -20,7 +21,7 @@ release obligations, not completed claims.
 
 - One configured iPhone; read-only notification forwarding.
 - An Omarchy bar widget, anchored panel, and shared service.
-- QML/JavaScript source only, with MIT license metadata; no bundled daemon,
+- QML/JavaScript source only, under the [MIT license](../LICENSE); no bundled daemon,
   executable, native library, binary archive, or install hook.
 - Initial compatibility target: Omarchy 4, Quickshell 0.3, BlueZ 5.87, the tested
   Intel Bluetooth controller, and a physical iPhone. Other adapters remain
@@ -141,8 +142,9 @@ and retries service startup without repeating successful pairing.
 
 ## Reconnection and Bluetooth policy
 
-- Bluetooth remains powered while the plugin is enabled; disclose that policy.
-  Omarchy handles power/rfkill recovery with debounced, backed-off commands.
+- The user and Omarchy control Bluetooth power. The plugin observes adapter state
+  but never powers Bluetooth on or enforces always-on behavior. When off, guide
+  the user to turn it on in Omarchy; resume ordinary status when power returns.
 - Routine reconnect is incoming from the iPhone. The daemon advertises,
   observes services/ANCS, subscribes, and returns to ready. Neither component
   routinely calls generic Bluetooth Connect or performs connection spam.
@@ -254,6 +256,7 @@ support only after the same complete matrix passes.
 
 ## Related decisions
 
+- [User-controlled Bluetooth power and MIT licensing](decisions/20261223-PDR-bluetooth-power-and-license.md)
 - [Accepted notification preview limitation](decisions/20261218-PDR-notification-preview-limitation.md)
 - [Compact dashboard and explicit control](decisions/20260823-PDR-compact-dashboard.md)
 - [Guided setup and permission handoff](decisions/20260828-PDR-guided-setup.md)

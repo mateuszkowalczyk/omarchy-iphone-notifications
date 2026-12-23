@@ -13,7 +13,7 @@ const available = spawnSync("qs", ["--version"], { encoding: "utf8" }).status ==
 // Only timing constants, child argv, refresh and detached launch are substituted.
 function harness(command, mode) {
   const properties = source.slice(source.indexOf("  property bool removalActive:"),
-    source.indexOf("  property int powerAttempt:"))
+    source.indexOf("  readonly property bool serviceToggleAvailable:"))
     .replace("removalNoticeAfterMs: 30000", "removalNoticeAfterMs: 30")
   const methods = source.slice(source.indexOf("  function beginRemoval()"),
     source.indexOf("  function retryPairingReset()"))
