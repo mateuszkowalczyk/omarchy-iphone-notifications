@@ -1,10 +1,13 @@
 # Marketplace security/privacy revalidation — 2026-12-23
 
-**Bounded evidence, not release approval.** The latest offline scan returned
+**Bounded evidence, not release approval.** The recorded offline scan returned
 `review-required` with zero deterministic findings. The local collector finding
 and native-panel failure are resolved. A live synthetic notification check
-adds limited privacy evidence; unperformed checks still prevent a full privacy
-or release PASS. No submission or visibility change occurred.
+adds limited privacy evidence; unperformed checks do not establish a full privacy
+or matrix PASS. The owner subsequently accepted a
+[stable release with these documented limits](../decisions/20261229-PDR-stable-release-scope.md).
+That classification does not claim complete validation or marketplace approval.
+No submission or visibility change is recorded by this report.
 
 ## Follow-up — reviewed fixes and live privacy checks
 
