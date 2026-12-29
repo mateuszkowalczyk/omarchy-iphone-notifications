@@ -9,8 +9,7 @@ The widget walks you through the rest on your computer and iPhone.
 
 ## Setup
 
-This repository is not public yet; installation requires access from its
-maintainer. Only install plugins you trust.
+Only install plugins you trust.
 
 Setup helps you install [ancs-bridge](https://github.com/mateuszkowalczyk/ancs-bridge),
 the background service that forwards notifications. Review any installation
