@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "lib/Commands.js" as Commands
 import "lib/Dashboard.js" as Dashboard
@@ -37,7 +38,7 @@ Panel {
     }
   }
 
-  readonly property color contentForeground: root.bar ? root.bar.foreground : Color.foreground
+  readonly property color contentForeground: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property color secondaryForeground: Qt.darker(root.contentForeground, 1.4)
   readonly property var bridgeService: root.bar && root.bar.shell && typeof root.bar.shell.serviceFor === "function"
     ? root.bar.shell.serviceFor(moduleName) : null
@@ -369,7 +370,7 @@ Panel {
           enabled: !!(root.bridgeService && root.bridgeService.serviceToggleAvailable)
           hasCursor: root.dashboardAction === "service"
           foreground: root.contentForeground
-          accent: Color.accent
+          accent: Commons.Color.accent
           onHovered: function(hovered) { if (hovered) root.selectDashboardAction("service") }
           onToggled: root.toggleService()
 

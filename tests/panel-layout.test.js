@@ -327,6 +327,8 @@ test("native panel lays out literal phone names and the manual install steps", {
     const run = spawnSync(qs, ["--no-color", "-p", shell], { timeout: 8000, encoding: "utf8", env })
     const output = run.stdout + run.stderr
     assert.equal(run.status, 0, output)
+    assert.doesNotMatch(output, /Unable to assign \[undefined\] to QColor/,
+      "native panel color bindings must resolve to theme colors")
     const results = [...output.matchAll(/PHONE_NAME (\{[^\n]+\})/g)].map(([, json]) => JSON.parse(json))
     assert.deepEqual(results.map(result => result.label), ["Connected Device", "Configured Device", "Configured Device"], output)
     for (const { label, width, expectedWidth, truncated } of results) {
