@@ -4,7 +4,7 @@
 
 `omarchy-iphone-notifications` is a source-only Omarchy shell plugin, not an ANCS
 implementation. Plugin ID: `mateuszkowalczyk.iphone-notifications`; manifest
-version: `0.1.0`; [MIT licensed](../LICENSE).
+version: `1.0.0`; [MIT licensed](../LICENSE).
 
 The plugin owns UI, validated operational state, process coordination, and
 read-only Bluetooth observation. Bluetooth power belongs to the user and
@@ -201,11 +201,12 @@ privileges. Do not use recursive removal flags or `--noconfirm` in that instruct
 
 Retain operational metadata only. Notification title/body/app/payload must never
 enter plugin logs, retained state, files, setup/test UI, or rendered diagnostics.
-The ordinary desktop notification belongs to the daemon. Keep README disclosures
-for dependency, package/service capabilities, Bluetooth power, audio changes,
-recovery, and residual state after direct plugin deletion. Package/service
-capabilities require marketplace review; the plugin must not claim a
-bundled-binary capability.
+The ordinary desktop notification belongs to the daemon. Keep the owner-approved
+README's dependency, user guidance, recovery and cleanup warnings. Detail
+package/service capabilities, Bluetooth power, audio policy and evidence limits
+in technical documentation and submission notes rather than restoring removed
+implementation details to README. Package/service capabilities require
+marketplace review; the plugin must not claim a bundled-binary capability.
 
 ## Validation and release gates
 
@@ -244,8 +245,10 @@ iPhone. No direct deletion of daemon-owned configuration, bonds, or audio rules.
 Use a disposable test configuration and compatible installed daemon; run
 package removal after teardown-dependent cases.
 
-The complete Omarchy 4/Quickshell 0.3/BlueZ 5.87/Intel/physical-iPhone matrix must
-cover:
+The full controlled Omarchy 4/Quickshell 0.3/BlueZ 5.87/Intel/physical-iPhone
+matrix comprises the cases below. The owner accepted a
+[stable release with documented unperformed cells](decisions/20261229-PDR-stable-release-scope.md);
+this list is not a claim that every case passed:
 
 - Fresh guided pairing and existing-pair reuse only with proven ANCS readiness.
 - In-place upgrade with an existing bond, restarting a running service and
@@ -269,12 +272,12 @@ cover:
   both audio rules removed, WirePlumber healthy, correct iPhone-side guidance, and
   separate visible package removal.
 
-For the bounded hardware alpha, the
-[accepted preview-setting limitation](decisions/20261218-PDR-notification-preview-limitation.md)
-allows **Show Previews → Never** to remain a known delivery limitation, not a
-passing matrix case. Recommend the tested **When Unlocked** or **Always**
-settings. This exception does not establish a root cause, guarantee other
-apps/devices, or waive the remaining matrix and release gates.
+The [accepted preview-setting limitation](decisions/20261218-PDR-notification-preview-limitation.md)
+records **Show Previews → Never** as a known delivery limitation, not a passing
+matrix case. Recommend the tested **When Unlocked** or **Always** settings. The
+[stable-release decision](decisions/20261229-PDR-stable-release-scope.md) accepts
+the documented evidence limits without establishing a root cause, passing
+unperformed cases or guaranteeing other apps/devices.
 
 The [live setup-UI privacy retest decision](decisions/20261223-PDR-skip-live-setup-privacy-retest.md)
 records that check as not performed rather than repeating removal/pairing solely
@@ -286,7 +289,8 @@ separates the later live observations from historical fixture and hardware runs.
 Before release, run the current
 [marketplace security scanner](https://github.com/HANCORE-linux/omarchy-plugin-marketplace/blob/main/SECURITY.md)
 with no bundled-binary finding, review package/service capabilities, audit fixed
-argv and privilege boundaries, and complete content-canary validation. Verify
+argv and privilege boundaries, and record available content-canary evidence and
+unverified surfaces under the accepted stable-release scope. Verify
 Bluetooth/audio/WirePlumber disclosure; documentation describes the policy but
 this migration does not assert that every wizard disclosure has been tested.
 

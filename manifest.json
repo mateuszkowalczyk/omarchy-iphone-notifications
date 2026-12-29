@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "mateuszkowalczyk.iphone-notifications",
   "name": "iPhone notifications",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "author": "Mateusz Kowalczyk",
-  "description": "Read-only iPhone notification forwarding through ancs-bridge",
+  "description": "Private iPhone notifications over Bluetooth, with no extra iPhone app",
   "license": "MIT",
   "kinds": [
     "bar-widget",

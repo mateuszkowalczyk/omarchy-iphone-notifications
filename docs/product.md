@@ -13,9 +13,10 @@ daemon owns ANCS and delivers notifications through the standard Linux
 notification system. The plugin never handles notification content.
 
 Current behavior covers the operational dashboard, explicit first-run wizard,
-missing-pairing reset, and confirmed integration removal. Complete marketplace,
-privacy/security release validation, and broader hardware acceptance remain
-release obligations, not completed claims.
+missing-pairing reset, and confirmed integration removal. The owner accepted a
+[stable release with documented validation limits](decisions/20261229-PDR-stable-release-scope.md),
+not a claim that the complete hardware/privacy matrix passed. Marketplace
+approval and the final exact-candidate checks remain separate publication gates.
 
 ## Scope and compatibility
 
@@ -34,15 +35,17 @@ release obligations, not completed claims.
 
 ## Notification preview limitation
 
-For the bounded hardware alpha, **Show Previews → Never** is an accepted known
-limitation, not a passing delivery test. On iPhone 15 Pro / iOS 27.0.1 with
+For the owner-approved stable release, **Show Previews → Never** is a documented
+known limitation, not a passing delivery test. On iPhone 15 Pro / iOS 27.0.1 with
 `ancs-bridge` Arch package `0.2.0-2`, notifications arrived on the phone but not
 the computer with Never, both locked and unlocked. Restoring **When Unlocked**
 restored forwarding; **Always** also delivered in a locked-phone test.
 Recommend **When Unlocked** or **Always**, without guaranteeing every app/device
 or attributing the cause to iOS or the daemon. See the
 [accepted scope decision](decisions/20261218-PDR-notification-preview-limitation.md).
-This exception does not establish full v1 acceptance or waive other release gates.
+This does not turn the failed observation into a pass or broaden tested support.
+The [stable-release decision](decisions/20261229-PDR-stable-release-scope.md)
+records the owner's acceptance of the documented evidence limits.
 
 ## Operational dashboard
 
@@ -216,8 +219,10 @@ cleanup instructions and this warning.
   devices and stops phones from using Omarchy as a Bluetooth speaker or headset
   for the logged-in user. Playback and microphone support for headsets like
   AirPods remain available, but a WirePlumber restart may briefly interrupt
-  audio. Warn about brief audio interruption before pairing and explain the
-  Bluetooth audio changes in the [README](../README.md#using-and-reconnecting).
+  audio. Warn about brief audio interruption before pairing; document the
+  Bluetooth audio changes in the
+  [technical guide](architecture.md#persistence-bluetooth-and-audio) and submission
+  notes, preserving the owner-approved concise README.
   There is no setup-time opt-out, and the plugin never writes the audio rules.
 - Retain/render operational metadata only (states, phone identity, timestamps,
   stable reason/error codes). Never display, retain, inspect, or log notification
@@ -234,33 +239,36 @@ cleanup instructions and this warning.
 
 ## Release acceptance and outstanding validation
 
-Feature-level automated and manual checks were recorded for dashboard, setup,
-reset, removal, and waiting guidance. They do not prove the complete release
-matrix. Marketplace scanning, full privacy/security checks, broader hardware
-acceptance, and submission remain outstanding; see
+The owner accepted stable classification based on long-term daily use and the
+recorded automated/manual checks, not a complete controlled matrix. Missing
+privacy/hardware evidence remains documented, not passed; see
 [architecture validation](architecture.md#validation-and-release-gates).
+The final exact-candidate scan/review and marketplace approval remain required.
 
 The operator [declined repeating pairing solely for a live setup-UI privacy
 check](decisions/20261223-PDR-skip-live-setup-privacy-retest.md). That check remains
-not performed, with isolated setup privacy coverage retained; no broader privacy
-or release waiver follows.
+not performed, with isolated setup privacy coverage retained. It is not a full
+privacy PASS; the broader stable-release scope is recorded separately.
 
 Release requires reliable guided pairing to ready; next-notification delivery
 after routine reconnect without intervention; correct notification behavior
-within the accepted hardware-alpha preview-setting scope;
+within the accepted stable-release preview-setting scope;
 reversible Bluetooth audio changes with working AirPods; content-free
 plugin state/logs/diagnostics; safe API incompatibility and cancellation; and no
 dead integration after component restart, suspend, or range loss.
 
-Publish a hardware alpha only with explicit tested-environment limits. The
-[disposable rolling Arch validation for 0.2.0-2](validation/local-package-0.2.0-2.md)
-does not replace the remaining release checks, including fresh pairing and
-upgrade with an existing bond. Submit the source-only plugin pinned to an
-exact reviewed plugin commit and declared daemon version/API. Expand adapter/iOS
-support only after the same complete matrix passes.
+Publish the stable release with explicit known limitations and tested-environment
+scope, as accepted in the
+[release decision](decisions/20261229-PDR-stable-release-scope.md).
+The [disposable rolling Arch validation for 0.2.0-2](validation/local-package-0.2.0-2.md)
+is package evidence, not proof of every pairing or existing-bond upgrade case.
+Retain the recorded hardware gaps under the accepted stable scope. Submit the
+source-only plugin pinned to an exact reviewed commit and declared daemon
+version/API. Expand adapter/iOS support only after the same complete matrix passes.
 
 ## Related decisions
 
+- [Stable release with documented validation limits](decisions/20261229-PDR-stable-release-scope.md)
 - [User-controlled Bluetooth power and MIT licensing](decisions/20261223-PDR-bluetooth-power-and-license.md)
 - [Accepted notification preview limitation](decisions/20261218-PDR-notification-preview-limitation.md)
 - [Compact dashboard and explicit control](decisions/20260823-PDR-compact-dashboard.md)
