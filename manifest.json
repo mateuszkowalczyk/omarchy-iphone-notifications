@@ -4,7 +4,7 @@
   "name": "iPhone notifications",
   "version": "1.0.0",
   "author": "Mateusz Kowalczyk",
-  "description": "Private iPhone notifications over Bluetooth, with no extra iPhone app",
+  "description": "View your iPhone notifications on Omarchy over a secure, local Bluetooth connection. No extra iPhone app required.",
   "license": "MIT",
   "kinds": [
     "bar-widget",
